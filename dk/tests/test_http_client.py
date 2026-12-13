@@ -668,21 +668,27 @@ class TestCapabilities:
                 json={
                     "schemaVersion": "1.0",
                     "requestId": "1",
-                    "server": {"name": "dk", "phase": 2, "version": "1.0"},
+                    "server": {
+                        "schemaVersion": "1.0",
+                        "name": "dk embedded server",
+                        "phase": 2,
+                        "uptimeMs": "1234",
+                        "requestCount": "7",
+                    },
                     "session": {
+                        "isTTD": True,
                         "isUsermode": True,
                         "isKernelmode": False,
-                        "isTTD": True,
-                        "dumpFile": "",
+                        "isDump": False,
+                        "isLive": False,
+                        "isNT": True,
+                        "pointerSize": 8,
+                        "is64Bit": True,
                     },
-                    "capabilities": {
-                        "ttd": {"available": True, "operations": ["seek"]},
-                        "usermode": {"available": True, "operations": []},
-                    },
-                    "routes": {
-                        "/api/registers": "ok",
-                        "/api/function-calls": "ttd",
-                    },
+                    "routes": [
+                        "/api/registers",
+                        "/api/function-calls",
+                    ],
                 },
             )
         )
@@ -690,6 +696,12 @@ class TestCapabilities:
         assert result["ok"] is True
         assert result["data"]["capabilities_supported"] is True
         assert result["data"]["session"]["isTTD"] is True
+        assert result["data"]["server"]["schemaVersion"] == "1.0"
+        assert "version" not in result["data"]["server"]
+        # routes is an ARRAY in the dk backend schema, not a map.
+        assert result["data"]["routes"] == ["/api/registers", "/api/function-calls"]
+        assert result["data"]["capabilities"] is None
+        assert result["data"]["arch"]["pointerSize"] == 8
         assert "dk_ttd_seek" in result["data"]["advertised_tools"]
         assert "dk_server_status" in result["data"]["advertised_tools"]
         assert result["data"]["discovered_at"] is not None

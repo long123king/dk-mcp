@@ -63,8 +63,10 @@ export DK_BASE_URL="http://127.0.0.1:8080"
 .venv/bin/python -m mcp.server
 ```
 
-The wrapper's `dk_capabilities` will report `isLiveDebug=false` and the
-mode-tag filter (`compute_advertised_tools`) will continue to work. Any
-tool that requires a live WinDbg engine will return a structured error
-envelope, which the LLM agent can read and act on (e.g., "tell the user
-to start WinDbg and load dk.dll for this query").
+The wrapper's `dk_capabilities` will report `isTTD=true`, `isLive=false`,
+and `pointerSize=8`, matching the dk backend's `/api/capabilities` schema
+(`routes` is an array of route strings, and there is no `capabilities`
+block). The mode-tag filter (`compute_advertised_tools`) will continue to
+work. Any tool that requires a live WinDbg engine will return a structured
+error envelope, which the LLM agent can read and act on (e.g., "tell the
+user to start WinDbg and load dk.dll for this query").

@@ -64,8 +64,8 @@ class DkCapabilities:
     # so existing x64-only builds keep working.
     pointer_size: int | None = None
     address_bits: int | None = None
-    route_status: dict[str, str] | None = (
-        None  # route -> "ok" | "ttd" | "usermode" | "kernelmode" | "disabled:..."
+    route_status: dict[str, str] | list[str] | None = (
+        None  # dk backend: list[str]; legacy/shim map: route -> "ok" | "ttd" | ...
     )
     advertised_tools: list[str] | None = None  # tool names enabled in current session
     discovered_at: str | None = None  # ISO 8601

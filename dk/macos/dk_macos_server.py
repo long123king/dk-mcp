@@ -59,42 +59,47 @@ def ok(request_id: int, data: dict) -> dict:
     }
 
 
-def capabilities_response() -> dict:
-    """What dk_capabilities returns on Mac — declares isLiveDebug=false."""
+def capabilities_response(request_count: int = 0) -> dict:
+    """What dk_capabilities returns on Mac — pyTTD replay only, no live session.
+
+    Mirrors CDkEmbeddedServer::HandleCapabilitiesRoute() in dk: a
+    ``server`` object with schema metadata, a ``session`` object with the
+    backend's mode/architecture flags, and ``routes`` as an ARRAY of
+    supported route strings.  There is deliberately no ``capabilities``
+    block (the backend does not emit one) and no ``version`` key — the
+    schema version lives in ``server.schemaVersion``.
+    """
     return {
         "server": {
+            "schemaVersion": "1.0",
             "name": "dk macos server (pyTTD)",
             "phase": 2,
-            "version": "0.1.0",
-            "host": HOST,
-            "port": PORT,
-            "uptimeMs": 0,
+            "uptimeMs": "0",
+            "requestCount": str(request_count),
         },
         "session": {
-            "isUsermode": True,        # pyTTD is user-mode only
-            "isKernelmode": False,
             "isTTD": True,
-            "isLiveDebug": False,      # ← the key Mac-specific flag
-            "dumpFile": TRACE_PATH,
+            "isUsermode": True,      # pyTTD is user-mode only
+            "isKernelmode": False,
+            "isDump": False,
+            "isLive": False,         # replaying a trace, not a live WinDbg session
+            "isNT": True,            # Windows TTD traces
+            "pointerSize": 8,
+            "is64Bit": True,
         },
-        "capabilities": {
-            "ttd":      {"available": True,  "operations": ["readOnly", "metadata"]},
-            "usermode": {"available": True,  "operations": ["trace_info", "modules", "threads", "events"]},
-            "kernelmode": {"available": False, "operations": []},
-        },
-        "routes": {
-            "/api/server/status":        "ok",
-            "/api/capabilities":         "ok",
-            "/api/ttd/trace-info":       "ok",
-            "/api/ttd/threads":          "ok",
-            "/api/ttd/modules":          "ok",
-            "/api/ttd/events/lifetime":  "ok",
-            "/api/registers":            "disabled:requiresLiveDebug",
-            "/api/callstack":            "disabled:requiresLiveDebug",
-            "/api/page":                 "disabled:requiresLiveDebug",
-            "/api/function-calls":       "ok",   # pyTTD can list them
-            "/api/command/execute":      "disabled:requiresLiveDebug",
-        },
+        "routes": [
+            "/api/server/status",
+            "/api/capabilities",
+            "/api/ttd/trace-info",
+            "/api/ttd/threads",
+            "/api/ttd/modules",
+            "/api/ttd/events/lifetime",
+            "/api/registers",
+            "/api/callstack",
+            "/api/page",
+            "/api/function-calls",
+            "/api/command/execute",
+        ],
     }
 
 
@@ -142,7 +147,7 @@ class DKHandler(BaseHTTPRequestHandler):
                 }))
 
             if path == "/api/capabilities":
-                return self._send_json(ok(rid, capabilities_response()))
+                return self._send_json(ok(rid, capabilities_response(rid)))
 
             if path == "/api/ttd/trace-info":
                 return self._send_json(ok(rid, {

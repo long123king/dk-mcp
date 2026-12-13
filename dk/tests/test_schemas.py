@@ -758,3 +758,13 @@ class TestDkCapabilities:
         assert d["route_status"] is None
         assert d["advertised_tools"] is None
         assert d["discovered_at"] is None
+
+    def test_route_status_accepts_backend_route_list(self):
+        # The dk backend reports routes as an ARRAY of strings (not a map).
+        c = DkCapabilities(
+            base_url="http://x",
+            declared_routes={},
+            route_status=["/api/capabilities", "/api/ttd/trace-info"],
+        )
+        d = c.to_dict()
+        assert d["route_status"] == ["/api/capabilities", "/api/ttd/trace-info"]
