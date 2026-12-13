@@ -15,15 +15,15 @@ Adding a new tool is a single line.  Renaming a tool is one line.  The auto-
 generated wrapper is type-annotated so `mcp.tool()` can build JSON schemas from
 it via `typing.get_type_hints`.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import os
+from collections.abc import Callable
 from functools import lru_cache
-from typing import Any, Callable
-
-from mcp.server.fastmcp import FastMCP
+from typing import Any
 
 from dk.mcp.dk_http_client import DKBackendError, DKClientConfig, DKHttpClient
 from dk.mcp.routes import DEFAULT_BASE_URL, DEFAULT_TIMEOUT_SECS, ROUTE_MAP
@@ -35,7 +35,7 @@ from dk.mcp.tiers import (
     description_for,
     tools_by_tier,
 )
-
+from mcp.server.fastmcp import FastMCP
 
 # ---------------------------------------------------------------------------
 # Environment variable helpers
@@ -50,8 +50,7 @@ def _env_float(name: str, default: float) -> float:
         return float(raw)
     except ValueError:
         raise ValueError(
-            f"Environment variable {name}={raw!r} is not a valid float; "
-            f"using default {default}"
+            f"Environment variable {name}={raw!r} is not a valid float; using default {default}"
         ) from None
 
 
@@ -63,8 +62,7 @@ def _env_int(name: str, default: int) -> int:
         return int(raw)
     except ValueError:
         raise ValueError(
-            f"Environment variable {name}={raw!r} is not a valid integer; "
-            f"using default {default}"
+            f"Environment variable {name}={raw!r} is not a valid integer; using default {default}"
         ) from None
 
 
@@ -135,7 +133,9 @@ def validate_arch_address(name: str, value: str | None) -> None:
     validate_address_param(name, value, pointer_size=get_pointer_size())
 
 
-def safe_call(callable_obj: Callable[..., dict[str, Any]], *args: Any, **kwargs: Any) -> dict[str, Any]:
+def safe_call(
+    callable_obj: Callable[..., dict[str, Any]], *args: Any, **kwargs: Any
+) -> dict[str, Any]:
     try:
         return callable_obj(*args, **kwargs)
     except DKBackendError as exc:
@@ -185,428 +185,639 @@ def _a(name: str, t: type, default: Any = ...) -> tuple[str, type, Any, bool]:
 
 TOOL_REGISTRY: list[tuple[str, str, str, list[tuple[str, type, Any]]]] = [
     # ── v1 core ──
-    ("dk_server_status", "server_status",
-     "Check whether the dk HTTP backend is reachable and return its status payload.",
-     []),
-    ("dk_capabilities", "get_capabilities",
-     "Probe the dk backend for runtime capabilities (TTD/usermode/kernelmode flags, "
-     "per-route enablement, and the list of tools that are valid to call in the current session). "
-     "If the dk build does not implement /api/capabilities, the tool degrades gracefully.",
-     []),
-    ("dk_environment", "environment",
-     "Return the current debug environment from /api/environment.",
-     []),
-    ("dk_get_registers", "get_registers",
-     "Return register values for the current (or specified) thread. "
-     "Note: per-register filtering is not supported by the dk backend; all registers are always returned.",
-     [_p("thread_id", str, None)]),
-    ("dk_get_callstack", "get_callstack",
-     "Return the full call stack of the current (or specified) thread.",
-     [_p("thread_id", str, None)]),
-    ("dk_list_threads", "list_threads",
-     "List threads via the dk TTD threads endpoint.",
-     []),
-    ("dk_list_modules", "list_modules",
-     "List modules via the dk TTD modules endpoint.",
-     []),
-    ("dk_trace_info", "trace_info",
-     "Return TTD trace metadata via /api/ttd/trace-info.",
-     []),
-    ("dk_execute_command", "execute_command",
-     "Execute a raw dk/WinDbg command through /api/command/execute. Use only when no structured tool fits.",
-     [_p("command", str, _REQUIRED)]),
-
+    (
+        "dk_server_status",
+        "server_status",
+        "Check whether the dk HTTP backend is reachable and return its status payload.",
+        [],
+    ),
+    (
+        "dk_capabilities",
+        "get_capabilities",
+        "Probe the dk backend for runtime capabilities (TTD/usermode/kernelmode flags, "
+        "per-route enablement, and the list of tools that are valid to call in the current session). "
+        "If the dk build does not implement /api/capabilities, the tool degrades gracefully.",
+        [],
+    ),
+    (
+        "dk_environment",
+        "environment",
+        "Return the current debug environment from /api/environment.",
+        [],
+    ),
+    (
+        "dk_get_registers",
+        "get_registers",
+        "Return register values for the current (or specified) thread. "
+        "Note: per-register filtering is not supported by the dk backend; all registers are always returned.",
+        [_p("thread_id", str, None)],
+    ),
+    (
+        "dk_get_callstack",
+        "get_callstack",
+        "Return the full call stack of the current (or specified) thread.",
+        [_p("thread_id", str, None)],
+    ),
+    ("dk_list_threads", "list_threads", "List threads via the dk TTD threads endpoint.", []),
+    ("dk_list_modules", "list_modules", "List modules via the dk TTD modules endpoint.", []),
+    ("dk_trace_info", "trace_info", "Return TTD trace metadata via /api/ttd/trace-info.", []),
+    (
+        "dk_execute_command",
+        "execute_command",
+        "Execute a raw dk/WinDbg command through /api/command/execute. Use only when no structured tool fits.",
+        [_p("command", str, _REQUIRED)],
+    ),
     # ── second wave ──
-    ("dk_lifetime_events", "lifetime_events",
-     "Return all module-load and thread-create/terminate events recorded in the current TTD trace.",
-     []),
-    ("dk_memory_layout", "memory_layout",
-     "Return a memory-layout overview: well-known VA landmarks, loaded modules, threads, and heap allocations.",
-     []),
-    ("dk_strings", "strings",
-     "Search for strings (ASCII and Unicode) within a process address range. "
-     "Supported in user-mode sessions only. Requires: text (search query), "
-     "optional: limit (default 100), range_start, range_end.",
-     [_p("text", str, _REQUIRED),
-      _p("limit", int, 100),
-      _a("range_start", str, None),
-      _a("range_end", str, None)]),
-    ("dk_pe", "pe",
-     "Parse and return PE headers, sections, data directories, imports, exports "
-     "for the module at the given image base or address.",
-     [_a("image_base", str, None),
-      _a("address", str, None)]),
-    ("dk_page", "page",
-     "Return the memory page at the given virtual address (or current stack page) "
-     "for the current (or specified) thread. Includes raw bytes, pointer-to-symbol "
-     "mappings, and pointer-to-heap/local/string analysis.",
-     [_a("address", str, None),
-      _p("thread_id", str, None)]),
-    ("dk_page_svg", "page_svg",
-     "Return the same data as dk_page but rendered as an SVG diagram showing "
-     "memory layout and pointer relationships.",
-     [_a("address", str, None),
-      _p("thread_id", str, None)]),
-    ("dk_page_render", "page_render",
-     "Return the full page payload from /api/page/render: raw page bytes, "
-     "page address, RSP, layout constants, color scheme, pointer annotations, "
-     "and page disassembly. With no address, defaults to the current thread's "
-     "RSP page. Session-general (no TTD requirement).",
-     [_a("address", str, None),
-      _p("thread_id", str, None)]),
-    ("dk_page_render_code", "page_render_code",
-     "Return the code-page variant from /api/page/render/code: the page bytes "
-     "plus disassembly, without pointer annotations. Use for pages known to "
-     "hold code. Session-general (no TTD requirement).",
-     [_a("address", str, None),
-      _p("thread_id", str, None)]),
-    ("dk_page_render_data", "page_render_data",
-     "Return the data-page variant from /api/page/render/data: the page bytes "
-     "plus pointer annotations (symbols, locals, heap, strings, calls), without "
-     "disassembly. Use for pages known to hold data. Session-general "
-     "(no TTD requirement).",
-     [_a("address", str, None),
-      _p("thread_id", str, None)]),
-    ("dk_model", "model",
-     "Browse the WinDbg data model via /api/model. expr is a model path or "
-     "alias (default @$cursession; e.g. Debugger.Sessions, @$curprocess, "
-     "@$curthread). depth caps traversal (default 2, backend max 8). Set "
-     "invoke=True with args to call a method path such as "
-     "'@$curprocess.Modules[0].Name()'. Returns roots, snippets, notes, a "
-     "summary, properties, and items. Session-general (no TTD requirement).",
-     [_p("expr", str, "@$cursession"),
-      _p("depth", int, 2),
-      _p("invoke", bool, False),
-      _p("args", list, None)]),
-    ("dk_function_calls", "function_calls",
-     "Search for all calls to (or returns from) a given symbol or pattern in a TTD trace. "
-     "Requires TTD mode. Use target/query/name; limit caps events returned (default 200, max 1000).",
-     [_p("target", str, None),
-      _p("query", str, None),
-      _p("name", str, None),
-      _p("limit", int, 200)]),
-
+    (
+        "dk_lifetime_events",
+        "lifetime_events",
+        "Return all module-load and thread-create/terminate events recorded in the current TTD trace.",
+        [],
+    ),
+    (
+        "dk_memory_layout",
+        "memory_layout",
+        "Return a memory-layout overview: well-known VA landmarks, loaded modules, threads, and heap allocations.",
+        [],
+    ),
+    (
+        "dk_strings",
+        "strings",
+        "Search for strings (ASCII and Unicode) within a process address range. "
+        "Supported in user-mode sessions only. Requires: text (search query), "
+        "optional: limit (default 100), range_start, range_end.",
+        [
+            _p("text", str, _REQUIRED),
+            _p("limit", int, 100),
+            _a("range_start", str, None),
+            _a("range_end", str, None),
+        ],
+    ),
+    (
+        "dk_pe",
+        "pe",
+        "Parse and return PE headers, sections, data directories, imports, exports "
+        "for the module at the given image base or address.",
+        [_a("image_base", str, None), _a("address", str, None)],
+    ),
+    (
+        "dk_page",
+        "page",
+        "Return the memory page at the given virtual address (or current stack page) "
+        "for the current (or specified) thread. Includes raw bytes, pointer-to-symbol "
+        "mappings, and pointer-to-heap/local/string analysis.",
+        [_a("address", str, None), _p("thread_id", str, None)],
+    ),
+    (
+        "dk_page_svg",
+        "page_svg",
+        "Return the same data as dk_page but rendered as an SVG diagram showing "
+        "memory layout and pointer relationships.",
+        [_a("address", str, None), _p("thread_id", str, None)],
+    ),
+    (
+        "dk_page_render",
+        "page_render",
+        "Return the full page payload from /api/page/render: raw page bytes, "
+        "page address, RSP, layout constants, color scheme, pointer annotations, "
+        "and page disassembly. With no address, defaults to the current thread's "
+        "RSP page. Session-general (no TTD requirement).",
+        [_a("address", str, None), _p("thread_id", str, None)],
+    ),
+    (
+        "dk_page_render_code",
+        "page_render_code",
+        "Return the code-page variant from /api/page/render/code: the page bytes "
+        "plus disassembly, without pointer annotations. Use for pages known to "
+        "hold code. Session-general (no TTD requirement).",
+        [_a("address", str, None), _p("thread_id", str, None)],
+    ),
+    (
+        "dk_page_render_data",
+        "page_render_data",
+        "Return the data-page variant from /api/page/render/data: the page bytes "
+        "plus pointer annotations (symbols, locals, heap, strings, calls), without "
+        "disassembly. Use for pages known to hold data. Session-general "
+        "(no TTD requirement).",
+        [_a("address", str, None), _p("thread_id", str, None)],
+    ),
+    (
+        "dk_model",
+        "model",
+        "Browse the WinDbg data model via /api/model. expr is a model path or "
+        "alias (default @$cursession; e.g. Debugger.Sessions, @$curprocess, "
+        "@$curthread). depth caps traversal (default 2, backend max 8). Set "
+        "invoke=True with args to call a method path such as "
+        "'@$curprocess.Modules[0].Name()'. Returns roots, snippets, notes, a "
+        "summary, properties, and items. Session-general (no TTD requirement).",
+        [
+            _p("expr", str, "@$cursession"),
+            _p("depth", int, 2),
+            _p("invoke", bool, False),
+            _p("args", list, None),
+        ],
+    ),
+    (
+        "dk_function_calls",
+        "function_calls",
+        "Search for all calls to (or returns from) a given symbol or pattern in a TTD trace. "
+        "Requires TTD mode. Use target/query/name; limit caps events returned (default 200, max 1000).",
+        [
+            _p("target", str, None),
+            _p("query", str, None),
+            _p("name", str, None),
+            _p("limit", int, 200),
+        ],
+    ),
     # ── TTD position-aware ──
-    ("dk_ttd_registers_at", "ttd_registers_at",
-     "TTD: return CPU registers at a given position in the trace. "
-     "Specify either (major, minor) or a time ratio in [0.0, 1.0]. "
-     "Position is restored after the read. Requires TTD mode.",
-     [_p("major", int, None),
-      _p("minor", int, None),
-      _p("time_ratio", float, None),
-      _p("thread_id", str, None)]),
-    ("dk_ttd_callstack_at", "ttd_callstack_at",
-     "TTD: return the call stack at a given position in the trace. "
-     "Specify either (major, minor) or a time ratio in [0.0, 1.0]. "
-     "Position is restored after the read. Requires TTD mode.",
-     [_p("major", int, None),
-      _p("minor", int, None),
-      _p("time_ratio", float, None),
-      _p("thread_id", str, None)]),
-    ("dk_ttd_page_at", "ttd_page_at",
-     "TTD: return the memory page at a given position and address. "
-     "Position is restored after the read. Requires TTD mode.",
-     [_a("address", str, None),
-      _p("major", int, None),
-      _p("minor", int, None),
-      _p("time_ratio", float, None),
-      _p("thread_id", str, None)]),
-    ("dk_ttd_page_svg_at", "ttd_page_svg_at",
-     "TTD: return the SVG-rendered memory page at a given position and address. Requires TTD mode.",
-     [_a("address", str, None),
-      _p("major", int, None),
-      _p("minor", int, None),
-      _p("time_ratio", float, None),
-      _p("thread_id", str, None)]),
-    ("dk_ttd_seek", "ttd_seek",
-     "TTD: persistently move the cursor to a given position. "
-     "Use (major, minor), time_ratio in [0.0, 1.0], or rewind=True to go to start. "
-     "Returns the new current position read from `dx @$curpos.IQ`. Requires TTD mode.",
-     [_p("major", int, None),
-      _p("minor", int, None),
-      _p("time_ratio", float, None),
-      _p("rewind", bool, False)]),
-
+    (
+        "dk_ttd_registers_at",
+        "ttd_registers_at",
+        "TTD: return CPU registers at a given position in the trace. "
+        "Specify either (major, minor) or a time ratio in [0.0, 1.0]. "
+        "Position is restored after the read. Requires TTD mode.",
+        [
+            _p("major", int, None),
+            _p("minor", int, None),
+            _p("time_ratio", float, None),
+            _p("thread_id", str, None),
+        ],
+    ),
+    (
+        "dk_ttd_callstack_at",
+        "ttd_callstack_at",
+        "TTD: return the call stack at a given position in the trace. "
+        "Specify either (major, minor) or a time ratio in [0.0, 1.0]. "
+        "Position is restored after the read. Requires TTD mode.",
+        [
+            _p("major", int, None),
+            _p("minor", int, None),
+            _p("time_ratio", float, None),
+            _p("thread_id", str, None),
+        ],
+    ),
+    (
+        "dk_ttd_page_at",
+        "ttd_page_at",
+        "TTD: return the memory page at a given position and address. "
+        "Position is restored after the read. Requires TTD mode.",
+        [
+            _a("address", str, None),
+            _p("major", int, None),
+            _p("minor", int, None),
+            _p("time_ratio", float, None),
+            _p("thread_id", str, None),
+        ],
+    ),
+    (
+        "dk_ttd_page_svg_at",
+        "ttd_page_svg_at",
+        "TTD: return the SVG-rendered memory page at a given position and address. Requires TTD mode.",
+        [
+            _a("address", str, None),
+            _p("major", int, None),
+            _p("minor", int, None),
+            _p("time_ratio", float, None),
+            _p("thread_id", str, None),
+        ],
+    ),
+    (
+        "dk_ttd_seek",
+        "ttd_seek",
+        "TTD: persistently move the cursor to a given position. "
+        "Use (major, minor), time_ratio in [0.0, 1.0], or rewind=True to go to start. "
+        "Returns the new current position read from `dx @$curpos.IQ`. Requires TTD mode.",
+        [
+            _p("major", int, None),
+            _p("minor", int, None),
+            _p("time_ratio", float, None),
+            _p("rewind", bool, False),
+        ],
+    ),
     # ── Phase A ──
-    ("dk_help", "help",
-     "Show help for `!dk` subcommands. Pass a subcommand name to get focused help, "
-     "or omit to get the full subcommand listing.",
-     [_p("command", str, None)]),
-    ("dk_list_processes", "list_processes",
-     "List all processes in the system (kernel-mode). Maps to `!dk pses`.",
-     []),
-    ("dk_dump_process", "dump_process",
-     "Dump detailed information about a process given its EPROCESS address, "
-     "or the current process if no address is given. Maps to `!dk process [addr]`.",
-     [_a("address", str, None)]),
-    ("dk_page_table", "page_table",
-     "Walk the page table for a given virtual address and return the translation. "
-     "Maps to `!dk page <addr>`. Kernel-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_read_memory_typed", "read_memory_typed",
-     "Read memory at an address with heuristic type enrichment. "
-     "Use format='qword' (default, 8-byte values) or 'byte' (raw bytes). "
-     "Maps to `!dk as_qword` or `!dk as_mem`.",
-     [_a("address", str, _REQUIRED),
-      _p("count", int, 16),
-      _p("format", str, "qword")]),
-    ("dk_user_registers", "user_registers",
-     "Display user-mode registers. Maps to `!dk uregs`. User-mode only.",
-     []),
-    ("dk_vad", "vad",
-     "Display VAD (Virtual Address Descriptor) information for a given MMVAD address. "
-     "Maps to `!dk vad <addr>`. Kernel-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_big_pool", "big_pool",
-     "Dump kernel Big Pool allocations. Maps to `!dk bigpool`. Kernel-mode.",
-     []),
-    ("dk_handle_table", "handle_table",
-     "Dump a kernel handle table given its address. Maps to `!dk handle_table <TableAddr>`. Kernel-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_khandles", "khandles",
-     "Enumerate all kernel handles. Maps to `!dk khandles`. Kernel-mode.",
-     []),
-
+    (
+        "dk_help",
+        "help",
+        "Show help for `!dk` subcommands. Pass a subcommand name to get focused help, "
+        "or omit to get the full subcommand listing.",
+        [_p("command", str, None)],
+    ),
+    (
+        "dk_list_processes",
+        "list_processes",
+        "List all processes in the system (kernel-mode). Maps to `!dk pses`.",
+        [],
+    ),
+    (
+        "dk_dump_process",
+        "dump_process",
+        "Dump detailed information about a process given its EPROCESS address, "
+        "or the current process if no address is given. Maps to `!dk process [addr]`.",
+        [_a("address", str, None)],
+    ),
+    (
+        "dk_page_table",
+        "page_table",
+        "Walk the page table for a given virtual address and return the translation. "
+        "Maps to `!dk page <addr>`. Kernel-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_read_memory_typed",
+        "read_memory_typed",
+        "Read memory at an address with heuristic type enrichment. "
+        "Use format='qword' (default, 8-byte values) or 'byte' (raw bytes). "
+        "Maps to `!dk as_qword` or `!dk as_mem`.",
+        [_a("address", str, _REQUIRED), _p("count", int, 16), _p("format", str, "qword")],
+    ),
+    (
+        "dk_user_registers",
+        "user_registers",
+        "Display user-mode registers. Maps to `!dk uregs`. User-mode only.",
+        [],
+    ),
+    (
+        "dk_vad",
+        "vad",
+        "Display VAD (Virtual Address Descriptor) information for a given MMVAD address. "
+        "Maps to `!dk vad <addr>`. Kernel-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_big_pool",
+        "big_pool",
+        "Dump kernel Big Pool allocations. Maps to `!dk bigpool`. Kernel-mode.",
+        [],
+    ),
+    (
+        "dk_handle_table",
+        "handle_table",
+        "Dump a kernel handle table given its address. Maps to `!dk handle_table <TableAddr>`. Kernel-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_khandles",
+        "khandles",
+        "Enumerate all kernel handles. Maps to `!dk khandles`. Kernel-mode.",
+        [],
+    ),
     # ── Phase B ──
-    ("dk_dbgdata", "dbgdata",
-     "Dump the debugger data block. Maps to `!dk dbgdata`.",
-     []),
-    ("dk_sid", "sid",
-     "Dump a Security Identifier (SID) at the given address. Maps to `!dk sid <addr>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_token", "token",
-     "Dump a security token. Maps to `!dk token [addr]`.",
-     [_a("address", str, None)]),
-    ("dk_ps_flags", "ps_flags",
-     "Analyze process flags. Maps to `!dk ps_flags <EPROCESS_Addr>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_obj", "obj",
-     "Display object header and type info. Maps to `!dk obj <Object_Addr>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_gobj", "gobj",
-     "Dump the global root object directory. Maps to `!dk gobj`.",
-     []),
-    ("dk_obj_dir", "obj_dir",
-     "List an object directory's contents. Maps to `!dk obj_dir <Directory_Addr>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_types", "types",
-     "List managed type information. Maps to `!dk types`.",
-     []),
-    ("dk_modules", "modules",
-     "List modules. scope='all' (lm), 'user' (lmu), or 'kernel' (lmk).",
-     [_p("scope", str, "all")]),
-    ("dk_load_dml", "load_dml",
-     "Load a DML file. Maps to `!dk load_dml <File_Path>`.",
-     [_p("path", str, _REQUIRED)]),
-    ("dk_threads", "threads",
-     "List threads for the current process. Maps to `!dk threads`.",
-     []),
-    ("dk_size", "size",
-     "Show a size in different format. Maps to `!dk size <Size_Value>`.",
-     [_p("value", str, _REQUIRED)]),
-    ("dk_va_regions", "va_regions",
-     "Analyze virtual address regions. Maps to `!dk va_regions`.",
-     []),
-    ("dk_pages", "pages",
-     "Dump page table entries for a region. Maps to `!dk pages <Virtual_Addr>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_hole", "hole",
-     "Inspect a memory hole. Maps to `!dk hole <Address>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_poolhdr", "poolhdr",
-     "Decode a pool header. Maps to `!dk poolhdr <Address>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_poolrange", "poolrange",
-     "Dump pool allocation range. Maps to `!dk poolrange`.",
-     []),
-    ("dk_pooltrack", "pooltrack",
-     "Analyze pool tracking info. Maps to `!dk pooltrack`.",
-     []),
-    ("dk_poolmetrics", "poolmetrics",
-     "Display pool metrics. Maps to `!dk poolmetrics`.",
-     []),
-    ("dk_free_pool", "free_pool",
-     "Search for free pool chunks of a given size. Maps to `!dk free_pool <Size_Hex>`.",
-     [_p("size_hex", str, _REQUIRED)]),
-    ("dk_ex_mem", "ex_mem",
-     "Examine memory at an address. Maps to `!dk ex_mem <Address>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_carve_strs", "carve_strs",
-     "Carve ANSI strings in a memory range. Maps to `!dk carve_strs <Addr> <Len>`.",
-     [_a("address", str, _REQUIRED),
-      _p("length", int, _REQUIRED)]),
-    ("dk_carve_ustrs", "carve_ustrs",
-     "Carve Unicode strings in a memory range. Maps to `!dk carve_ustrs <Addr> <Len>`.",
-     [_a("address", str, _REQUIRED),
-      _p("length", int, _REQUIRED)]),
-    ("dk_page_2_svg", "page_2_svg",
-     "Export a single page to SVG. Maps to `!dk page_2_svg <Addr> <Filename>`.",
-     [_a("address", str, _REQUIRED),
-      _p("filename", str, _REQUIRED)]),
-    ("dk_pages_2_svg", "pages_2_svg",
-     "Export a range of pages to SVG. Maps to `!dk pages_2_svg <Addr> <Count> <Filename>`.",
-     [_a("address", str, _REQUIRED),
-      _p("count", int, _REQUIRED),
-      _p("filename", str, _REQUIRED)]),
-    ("dk_sessions", "sessions",
-     "List sessions. Maps to `!dk sessions`.",
-     []),
-    ("dk_sessionpool", "sessionpool",
-     "Display the session pool. Maps to `!dk sessionpool`.",
-     []),
-    ("dk_args", "args",
-     "Argument analysis (current call). Maps to `!dk args`.",
-     []),
-    ("dk_link", "link",
-     "Follow a list link. Maps to `!dk link <Address>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_flink", "flink",
-     "Follow a forward link. Maps to `!dk flink <Address>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_kall", "kall",
-     "Dump all stack backtraces for the current process. Maps to `!dk kall`.",
-     []),
-    ("dk_pkall", "pkall",
-     "Dump all stack backtraces for all processes. Maps to `!dk pkall`.",
-     []),
-    ("dk_peguid", "peguid",
-     "Extract the PE GUID of a module. Maps to `!dk peguid <Address>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_pe_hdr", "pe_hdr",
-     "Dump a PE header. Maps to `!dk pe_hdr <Addr>`.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_ls_model", "ls_model",
-     "List model objects (Sessions, Settings, State, Utility, LastEvent). "
-     "Maps to `!dk ls_model [root]`.",
-     [_p("root", str, None)]),
-    ("dk_ls_sessions", "ls_sessions",
-     "List model sessions. Maps to `!dk ls_sessions`.",
-     []),
-    ("dk_ls_processes", "ls_processes",
-     "List model processes for a session. Maps to `!dk ls_processes <session_id>`.",
-     [_p("session_id", str, _REQUIRED)]),
-    ("dk_ls_threads", "ls_threads",
-     "List model threads. Maps to `!dk ls_threads <session_id> <process_id>`.",
-     [_p("session_id", str, _REQUIRED),
-      _p("process_id", str, _REQUIRED)]),
-    ("dk_ls_modules", "ls_modules",
-     "List model modules. Maps to `!dk ls_modules <session_id> <process_id>`.",
-     [_p("session_id", str, _REQUIRED),
-      _p("process_id", str, _REQUIRED)]),
-    ("dk_ls_handles", "ls_handles",
-     "List model handles. Maps to `!dk ls_handles <session_id> <process_id>`.",
-     [_p("session_id", str, _REQUIRED),
-      _p("process_id", str, _REQUIRED)]),
-    ("dk_ps_ttd", "ps_ttd",
-     "Process TTD info. Maps to `!dk ps_ttd`.",
-     []),
-    ("dk_session_ttd", "session_ttd",
-     "Session TTD info. Maps to `!dk session_ttd`.",
-     []),
-    ("dk_ttd_calls", "ttd_calls",
-     "List TTD calls. Maps to `!dk ttd_calls`.",
-     []),
-    ("dk_ttd_vis_info", "ttd_vis_info",
-     "Generate TTD visualization info. Maps to `!dk ttd_vis_info`.",
-     []),
-    ("dk_ttd_mem_access", "ttd_mem_access",
-     "Query TTD memory access events for a given address range and access mode — "
-     "returns structured JSON with position, IP, address, old/new values, thread ID. "
-     "Supports optional time range via explicit positions (major:minor) or percentages (0-100). "
-     "Uses the /api/ttd/mem-access endpoint. Requires TTD mode.",
-     [_a("start_addr", str, _REQUIRED),
-      _a("end_addr", str, _REQUIRED),
-      _p("mode", str, "W"),
-      _p("max_results", int, 500),
-      _p("timeout_ms", int, 60000),
-      _p("time_start_major", int, None),
-      _p("time_start_minor", int, None),
-      _p("time_end_major", int, None),
-      _p("time_end_minor", int, None),
-      _p("time_start_pct", float, None),
-      _p("time_end_pct", float, None)]),
-    ("dk_ttd_mem_use", "ttd_mem_use",
-     "TTD memory usage info. Maps to `!dk ttd_mem_use`.",
-     []),
-    ("dk_cur_context", "cur_context",
-     "Display the current context. Maps to `!dk cur_context`.",
-     []),
-    ("dk_mobj", "mobj",
-     "Dump a model object by path. Maps to `!dk mobj <mobj_path>`.",
-     [_p("path", str, _REQUIRED)]),
-    ("dk_mobj_at", "mobj_at",
-     "Dump a model object at a specific index. Maps to `!dk mobj_at <path> <idx>`.",
-     [_p("path", str, _REQUIRED),
-      _p("idx", int, _REQUIRED)]),
-    ("dk_call", "call",
-     "Call a model-object function. Maps to `!dk call <mobj_path>`.",
-     [_p("path", str, _REQUIRED)]),
-    ("dk_ccall", "ccall",
-     "Custom call with context. Maps to `!dk ccall <mobj_path> <context_path>`.",
-     [_p("path", str, _REQUIRED),
-      _p("context", str, _REQUIRED)]),
-    ("dk_ldttd", "ldttd",
-     "Load/initialize TTD support. Maps to `!dk ldttd`.",
-     []),
-    ("dk_ldttd_by_range", "ldttd_by_range",
-     "Load TTD support for a specific range. Maps to `!dk ldttd_by_range <Start> <Stop>`.",
-     [_p("start", str, _REQUIRED),
-      _p("stop", str, _REQUIRED)]),
-    ("dk_dump_ttd_events", "dump_ttd_events",
-     "Dump recorded TTD events. Maps to `!dk dump_ttd_events`.",
-     []),
-    ("dk_dump_ttd_events_to_csv", "dump_ttd_events_to_csv",
-     "Dump recorded TTD events to a CSV file. Maps to `!dk dump_ttd_events_to_csv <Filename>`.",
-     [_p("filename", str, _REQUIRED)]),
-    ("dk_usearch_astr", "usearch_astr",
-     "Search user memory for an ASCII string. Maps to `!dk usearch_astr <String>`. User-mode.",
-     [_p("text", str, _REQUIRED)]),
-    ("dk_usearch_ustr", "usearch_ustr",
-     "Search user memory for a Unicode string. Maps to `!dk usearch_ustr <String>`. User-mode.",
-     [_p("text", str, _REQUIRED)]),
-    ("dk_usearch_bytes", "usearch_bytes",
-     "Search user memory for bytes. Maps to `!dk usearch_bytes <Bytes>`. User-mode.",
-     [_p("bytes_hex", str, _REQUIRED)]),
-    ("dk_usearch_addr_mask", "usearch_addr_mask",
-     "Search user memory for bytes with a mask. Maps to `!dk usearch_addr_mask <Bytes> <Mask>`. User-mode.",
-     [_p("bytes_hex", str, _REQUIRED),
-      _p("mask_hex", str, _REQUIRED)]),
-    ("dk_usearch_addr", "usearch_addr",
-     "Search user memory for an address. Maps to `!dk usearch_addr <Address>`. User-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_uaddr_ref_disp", "uaddr_ref_disp",
-     "Display a user address's references. Maps to `!dk uaddr_ref_disp <Address>`. User-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_uaddr_ref_by", "uaddr_ref_by",
-     "Find who references a user address. Maps to `!dk uaddr_ref_by <Address>`. User-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_uaddr_ref_tree", "uaddr_ref_tree",
-     "Build a reference tree for a user address. Maps to `!dk uaddr_ref_tree <Address>`. User-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_uaddr_analyze", "uaddr_analyze",
-     "Analyze a user address. Maps to `!dk uaddr_analyze <Address>`. User-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_uaddr_analyze2", "uaddr_analyze2",
-     "Deep analysis of a user address. Maps to `!dk uaddr_analyze2 <Address>`. User-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_uaddr_analyze_svg", "uaddr_analyze_svg",
-     "Analyze a user address and render as SVG. Maps to `!dk uaddr_analyze_svg <Address>`. User-mode.",
-     [_a("address", str, _REQUIRED)]),
-    ("dk_ustacks", "ustacks",
-     "Summarize user-mode stacks. Maps to `!dk ustacks`. User-mode.",
-     []),
-    ("dk_unloaded_pe", "unloaded_pe",
-     "Search for potential unloaded PE modules. Maps to `!dk unloaded_pe`. User-mode.",
-     []),
-    ("dk_heap_ssum", "heap_ssum",
-     "Display heap size summary. Maps to `!dk heap_ssum`. User-mode.",
-     []),
-    ("dk_heap_bysize", "heap_bysize",
-     "List heap allocations of a given size. Maps to `!dk heap_bysize <Size_Hex>`. User-mode.",
-     [_p("size_hex", str, _REQUIRED)]),
-    ("dk_heap_oversize", "heap_oversize",
-     "List heap allocations larger than a given size. Maps to `!dk heap_oversize <Size_Hex>`. User-mode.",
-     [_p("size_hex", str, _REQUIRED)]),
+    ("dk_dbgdata", "dbgdata", "Dump the debugger data block. Maps to `!dk dbgdata`.", []),
+    (
+        "dk_sid",
+        "sid",
+        "Dump a Security Identifier (SID) at the given address. Maps to `!dk sid <addr>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_token",
+        "token",
+        "Dump a security token. Maps to `!dk token [addr]`.",
+        [_a("address", str, None)],
+    ),
+    (
+        "dk_ps_flags",
+        "ps_flags",
+        "Analyze process flags. Maps to `!dk ps_flags <EPROCESS_Addr>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_obj",
+        "obj",
+        "Display object header and type info. Maps to `!dk obj <Object_Addr>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    ("dk_gobj", "gobj", "Dump the global root object directory. Maps to `!dk gobj`.", []),
+    (
+        "dk_obj_dir",
+        "obj_dir",
+        "List an object directory's contents. Maps to `!dk obj_dir <Directory_Addr>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    ("dk_types", "types", "List managed type information. Maps to `!dk types`.", []),
+    (
+        "dk_modules",
+        "modules",
+        "List modules. scope='all' (lm), 'user' (lmu), or 'kernel' (lmk).",
+        [_p("scope", str, "all")],
+    ),
+    (
+        "dk_load_dml",
+        "load_dml",
+        "Load a DML file. Maps to `!dk load_dml <File_Path>`.",
+        [_p("path", str, _REQUIRED)],
+    ),
+    ("dk_threads", "threads", "List threads for the current process. Maps to `!dk threads`.", []),
+    (
+        "dk_size",
+        "size",
+        "Show a size in different format. Maps to `!dk size <Size_Value>`.",
+        [_p("value", str, _REQUIRED)],
+    ),
+    (
+        "dk_va_regions",
+        "va_regions",
+        "Analyze virtual address regions. Maps to `!dk va_regions`.",
+        [],
+    ),
+    (
+        "dk_pages",
+        "pages",
+        "Dump page table entries for a region. Maps to `!dk pages <Virtual_Addr>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_hole",
+        "hole",
+        "Inspect a memory hole. Maps to `!dk hole <Address>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_poolhdr",
+        "poolhdr",
+        "Decode a pool header. Maps to `!dk poolhdr <Address>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    ("dk_poolrange", "poolrange", "Dump pool allocation range. Maps to `!dk poolrange`.", []),
+    ("dk_pooltrack", "pooltrack", "Analyze pool tracking info. Maps to `!dk pooltrack`.", []),
+    ("dk_poolmetrics", "poolmetrics", "Display pool metrics. Maps to `!dk poolmetrics`.", []),
+    (
+        "dk_free_pool",
+        "free_pool",
+        "Search for free pool chunks of a given size. Maps to `!dk free_pool <Size_Hex>`.",
+        [_p("size_hex", str, _REQUIRED)],
+    ),
+    (
+        "dk_ex_mem",
+        "ex_mem",
+        "Examine memory at an address. Maps to `!dk ex_mem <Address>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_carve_strs",
+        "carve_strs",
+        "Carve ANSI strings in a memory range. Maps to `!dk carve_strs <Addr> <Len>`.",
+        [_a("address", str, _REQUIRED), _p("length", int, _REQUIRED)],
+    ),
+    (
+        "dk_carve_ustrs",
+        "carve_ustrs",
+        "Carve Unicode strings in a memory range. Maps to `!dk carve_ustrs <Addr> <Len>`.",
+        [_a("address", str, _REQUIRED), _p("length", int, _REQUIRED)],
+    ),
+    (
+        "dk_page_2_svg",
+        "page_2_svg",
+        "Export a single page to SVG. Maps to `!dk page_2_svg <Addr> <Filename>`.",
+        [_a("address", str, _REQUIRED), _p("filename", str, _REQUIRED)],
+    ),
+    (
+        "dk_pages_2_svg",
+        "pages_2_svg",
+        "Export a range of pages to SVG. Maps to `!dk pages_2_svg <Addr> <Count> <Filename>`.",
+        [
+            _a("address", str, _REQUIRED),
+            _p("count", int, _REQUIRED),
+            _p("filename", str, _REQUIRED),
+        ],
+    ),
+    ("dk_sessions", "sessions", "List sessions. Maps to `!dk sessions`.", []),
+    ("dk_sessionpool", "sessionpool", "Display the session pool. Maps to `!dk sessionpool`.", []),
+    ("dk_args", "args", "Argument analysis (current call). Maps to `!dk args`.", []),
+    (
+        "dk_link",
+        "link",
+        "Follow a list link. Maps to `!dk link <Address>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_flink",
+        "flink",
+        "Follow a forward link. Maps to `!dk flink <Address>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_kall",
+        "kall",
+        "Dump all stack backtraces for the current process. Maps to `!dk kall`.",
+        [],
+    ),
+    ("dk_pkall", "pkall", "Dump all stack backtraces for all processes. Maps to `!dk pkall`.", []),
+    (
+        "dk_peguid",
+        "peguid",
+        "Extract the PE GUID of a module. Maps to `!dk peguid <Address>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_pe_hdr",
+        "pe_hdr",
+        "Dump a PE header. Maps to `!dk pe_hdr <Addr>`.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_ls_model",
+        "ls_model",
+        "List model objects (Sessions, Settings, State, Utility, LastEvent). "
+        "Maps to `!dk ls_model [root]`.",
+        [_p("root", str, None)],
+    ),
+    ("dk_ls_sessions", "ls_sessions", "List model sessions. Maps to `!dk ls_sessions`.", []),
+    (
+        "dk_ls_processes",
+        "ls_processes",
+        "List model processes for a session. Maps to `!dk ls_processes <session_id>`.",
+        [_p("session_id", str, _REQUIRED)],
+    ),
+    (
+        "dk_ls_threads",
+        "ls_threads",
+        "List model threads. Maps to `!dk ls_threads <session_id> <process_id>`.",
+        [_p("session_id", str, _REQUIRED), _p("process_id", str, _REQUIRED)],
+    ),
+    (
+        "dk_ls_modules",
+        "ls_modules",
+        "List model modules. Maps to `!dk ls_modules <session_id> <process_id>`.",
+        [_p("session_id", str, _REQUIRED), _p("process_id", str, _REQUIRED)],
+    ),
+    (
+        "dk_ls_handles",
+        "ls_handles",
+        "List model handles. Maps to `!dk ls_handles <session_id> <process_id>`.",
+        [_p("session_id", str, _REQUIRED), _p("process_id", str, _REQUIRED)],
+    ),
+    ("dk_ps_ttd", "ps_ttd", "Process TTD info. Maps to `!dk ps_ttd`.", []),
+    ("dk_session_ttd", "session_ttd", "Session TTD info. Maps to `!dk session_ttd`.", []),
+    ("dk_ttd_calls", "ttd_calls", "List TTD calls. Maps to `!dk ttd_calls`.", []),
+    (
+        "dk_ttd_vis_info",
+        "ttd_vis_info",
+        "Generate TTD visualization info. Maps to `!dk ttd_vis_info`.",
+        [],
+    ),
+    (
+        "dk_ttd_mem_access",
+        "ttd_mem_access",
+        "Query TTD memory access events for a given address range and access mode — "
+        "returns structured JSON with position, IP, address, old/new values, thread ID. "
+        "Supports optional time range via explicit positions (major:minor) or percentages (0-100). "
+        "Uses the /api/ttd/mem-access endpoint. Requires TTD mode.",
+        [
+            _a("start_addr", str, _REQUIRED),
+            _a("end_addr", str, _REQUIRED),
+            _p("mode", str, "W"),
+            _p("max_results", int, 500),
+            _p("timeout_ms", int, 60000),
+            _p("time_start_major", int, None),
+            _p("time_start_minor", int, None),
+            _p("time_end_major", int, None),
+            _p("time_end_minor", int, None),
+            _p("time_start_pct", float, None),
+            _p("time_end_pct", float, None),
+        ],
+    ),
+    ("dk_ttd_mem_use", "ttd_mem_use", "TTD memory usage info. Maps to `!dk ttd_mem_use`.", []),
+    (
+        "dk_cur_context",
+        "cur_context",
+        "Display the current context. Maps to `!dk cur_context`.",
+        [],
+    ),
+    (
+        "dk_mobj",
+        "mobj",
+        "Dump a model object by path. Maps to `!dk mobj <mobj_path>`.",
+        [_p("path", str, _REQUIRED)],
+    ),
+    (
+        "dk_mobj_at",
+        "mobj_at",
+        "Dump a model object at a specific index. Maps to `!dk mobj_at <path> <idx>`.",
+        [_p("path", str, _REQUIRED), _p("idx", int, _REQUIRED)],
+    ),
+    (
+        "dk_call",
+        "call",
+        "Call a model-object function. Maps to `!dk call <mobj_path>`.",
+        [_p("path", str, _REQUIRED)],
+    ),
+    (
+        "dk_ccall",
+        "ccall",
+        "Custom call with context. Maps to `!dk ccall <mobj_path> <context_path>`.",
+        [_p("path", str, _REQUIRED), _p("context", str, _REQUIRED)],
+    ),
+    ("dk_ldttd", "ldttd", "Load/initialize TTD support. Maps to `!dk ldttd`.", []),
+    (
+        "dk_ldttd_by_range",
+        "ldttd_by_range",
+        "Load TTD support for a specific range. Maps to `!dk ldttd_by_range <Start> <Stop>`.",
+        [_p("start", str, _REQUIRED), _p("stop", str, _REQUIRED)],
+    ),
+    (
+        "dk_dump_ttd_events",
+        "dump_ttd_events",
+        "Dump recorded TTD events. Maps to `!dk dump_ttd_events`.",
+        [],
+    ),
+    (
+        "dk_dump_ttd_events_to_csv",
+        "dump_ttd_events_to_csv",
+        "Dump recorded TTD events to a CSV file. Maps to `!dk dump_ttd_events_to_csv <Filename>`.",
+        [_p("filename", str, _REQUIRED)],
+    ),
+    (
+        "dk_usearch_astr",
+        "usearch_astr",
+        "Search user memory for an ASCII string. Maps to `!dk usearch_astr <String>`. User-mode.",
+        [_p("text", str, _REQUIRED)],
+    ),
+    (
+        "dk_usearch_ustr",
+        "usearch_ustr",
+        "Search user memory for a Unicode string. Maps to `!dk usearch_ustr <String>`. User-mode.",
+        [_p("text", str, _REQUIRED)],
+    ),
+    (
+        "dk_usearch_bytes",
+        "usearch_bytes",
+        "Search user memory for bytes. Maps to `!dk usearch_bytes <Bytes>`. User-mode.",
+        [_p("bytes_hex", str, _REQUIRED)],
+    ),
+    (
+        "dk_usearch_addr_mask",
+        "usearch_addr_mask",
+        "Search user memory for bytes with a mask. Maps to `!dk usearch_addr_mask <Bytes> <Mask>`. User-mode.",
+        [_p("bytes_hex", str, _REQUIRED), _p("mask_hex", str, _REQUIRED)],
+    ),
+    (
+        "dk_usearch_addr",
+        "usearch_addr",
+        "Search user memory for an address. Maps to `!dk usearch_addr <Address>`. User-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_uaddr_ref_disp",
+        "uaddr_ref_disp",
+        "Display a user address's references. Maps to `!dk uaddr_ref_disp <Address>`. User-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_uaddr_ref_by",
+        "uaddr_ref_by",
+        "Find who references a user address. Maps to `!dk uaddr_ref_by <Address>`. User-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_uaddr_ref_tree",
+        "uaddr_ref_tree",
+        "Build a reference tree for a user address. Maps to `!dk uaddr_ref_tree <Address>`. User-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_uaddr_analyze",
+        "uaddr_analyze",
+        "Analyze a user address. Maps to `!dk uaddr_analyze <Address>`. User-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_uaddr_analyze2",
+        "uaddr_analyze2",
+        "Deep analysis of a user address. Maps to `!dk uaddr_analyze2 <Address>`. User-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    (
+        "dk_uaddr_analyze_svg",
+        "uaddr_analyze_svg",
+        "Analyze a user address and render as SVG. Maps to `!dk uaddr_analyze_svg <Address>`. User-mode.",
+        [_a("address", str, _REQUIRED)],
+    ),
+    ("dk_ustacks", "ustacks", "Summarize user-mode stacks. Maps to `!dk ustacks`. User-mode.", []),
+    (
+        "dk_unloaded_pe",
+        "unloaded_pe",
+        "Search for potential unloaded PE modules. Maps to `!dk unloaded_pe`. User-mode.",
+        [],
+    ),
+    (
+        "dk_heap_ssum",
+        "heap_ssum",
+        "Display heap size summary. Maps to `!dk heap_ssum`. User-mode.",
+        [],
+    ),
+    (
+        "dk_heap_bysize",
+        "heap_bysize",
+        "List heap allocations of a given size. Maps to `!dk heap_bysize <Size_Hex>`. User-mode.",
+        [_p("size_hex", str, _REQUIRED)],
+    ),
+    (
+        "dk_heap_oversize",
+        "heap_oversize",
+        "List heap allocations larger than a given size. Maps to `!dk heap_oversize <Size_Hex>`. User-mode.",
+        [_p("size_hex", str, _REQUIRED)],
+    ),
 ]
 
 
@@ -692,9 +903,7 @@ def _validate_registry() -> None:
             raise ValueError(f"Duplicate tool name in TOOL_REGISTRY: {name}")
         seen.add(name)
         if name not in ROUTE_MAP:
-            raise ValueError(
-                f"TOOL_REGISTRY tool {name!r} is not in ROUTE_MAP"
-            )
+            raise ValueError(f"TOOL_REGISTRY tool {name!r} is not in ROUTE_MAP")
         if not hasattr(DKHttpClient, method):
             raise ValueError(
                 f"TOOL_REGISTRY tool {name!r} references missing client method {method!r}"
@@ -702,9 +911,7 @@ def _validate_registry() -> None:
     # And: every route in ROUTE_MAP must be registered
     missing_routes = set(ROUTE_MAP) - seen
     if missing_routes:
-        raise ValueError(
-            f"TOOL_REGISTRY is missing entries for: {sorted(missing_routes)}"
-        )
+        raise ValueError(f"TOOL_REGISTRY is missing entries for: {sorted(missing_routes)}")
 
 
 _validate_registry()
@@ -721,7 +928,7 @@ def _register_all_tools() -> None:
     """
     for tool_name, client_method, description, params in TOOL_REGISTRY:
         fn = _build_tool_function(client_method, params)
-        decorated = mcp.tool(
+        mcp.tool(
             name=tool_name,
             description=description_for(tool_name, description),
             annotations=annotations_for(tool_name),

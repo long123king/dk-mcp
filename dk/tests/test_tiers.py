@@ -4,6 +4,7 @@ These tests verify the tier classification is complete, consistent,
 and that the helpers used by server.py and the runtime resources
 behave correctly.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -13,8 +14,8 @@ from dk.mcp.routes import ROUTE_MAP
 from dk.mcp.tiers import (
     ADVANCED_TOOLS,
     STRUCTURED_TOOLS,
-    TIERS,
     TIER_PREFIX,
+    TIERS,
     TTD_MUTATING_TOOLS,
     annotations_for,
     description_for,
@@ -27,7 +28,6 @@ from dk.mcp.tiers import (
     requires_ttd,
     tools_by_tier,
 )
-
 
 # ---------------------------------------------------------------------------
 # Tier constants and prefix table
@@ -58,9 +58,7 @@ class TestTierConstants:
 
 class TestToolTierCoverage:
     def test_tool_tier_covers_every_route(self):
-        assert set(tiers.TOOL_TIER) == set(ROUTE_MAP), (
-            "TOOL_TIER drifted from ROUTE_MAP"
-        )
+        assert set(tiers.TOOL_TIER) == set(ROUTE_MAP), "TOOL_TIER drifted from ROUTE_MAP"
 
     def test_every_tool_has_a_valid_tier(self):
         for tool, tier in tiers.TOOL_TIER.items():
@@ -183,9 +181,7 @@ class TestToolsByTier:
     def test_lists_are_sorted(self):
         out = tools_by_tier()
         for tier, tools in out.items():
-            assert tools == sorted(tools), (
-                f"{tier} list is not sorted: {tools}"
-            )
+            assert tools == sorted(tools), f"{tier} list is not sorted: {tools}"
 
     def test_no_overlap(self):
         out = tools_by_tier()

@@ -5,7 +5,6 @@ from typing import Any
 
 from dk.mcp.routes import DEFAULT_MAX_FRAMES
 
-
 # ---------------------------------------------------------------------------
 # v1 core argument models
 # ---------------------------------------------------------------------------
@@ -51,6 +50,7 @@ class ExecuteCommandArgs:
     DK_PREFER_POST is enabled (default), but this dataclass is kept so
     callers that still need a query-string rendering can use it.
     """
+
     command: str
 
     def to_query_params(self) -> dict[str, Any]:
@@ -220,6 +220,7 @@ class TtdPositionArgs:
     before executing the route handler. The position is restored on
     return — this is a transient seek, not a permanent move.
     """
+
     major: int | None = None
     minor: int | None = None
     time_ratio: float | None = None
@@ -275,6 +276,7 @@ class TtdSeekArgs:
     The Python wrapper uses `dx @$curpos.IQ` to capture the new
     cursor position after the seek.
     """
+
     major: int | None = None
     minor: int | None = None
     time_ratio: float | None = None
@@ -697,17 +699,17 @@ class TtdVisInfoArgs:
 
 @dataclass(slots=True)
 class TtdMemAccessArgs:
-    start_addr: str   # hex address (e.g. "0x7ff700000000")
-    end_addr: str     # hex address
-    mode: str = "W"   # R/W/E/C/RW
+    start_addr: str  # hex address (e.g. "0x7ff700000000")
+    end_addr: str  # hex address
+    mode: str = "W"  # R/W/E/C/RW
     max_results: int = 500
     timeout_ms: int = 30000
     time_start_major: int | None = None
     time_start_minor: int | None = None
     time_end_major: int | None = None
     time_end_minor: int | None = None
-    time_start_pct: float | None = None   # 0.0-100.0, alternative to major:minor
-    time_end_pct: float | None = None     # 0.0-100.0, alternative to major:minor
+    time_start_pct: float | None = None  # 0.0-100.0, alternative to major:minor
+    time_end_pct: float | None = None  # 0.0-100.0, alternative to major:minor
 
     def to_query_params(self) -> dict[str, str]:
         params = {

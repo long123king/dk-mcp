@@ -3,10 +3,9 @@
 Run with:  .venv/bin/pytest dk/tests/ -v
 or:        .venv/bin/pytest dk/tests/ --cov=dk.mcp --cov-report=term-missing
 """
-import os
+
 import sys
 import types
-from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Path setup — `dk.mcp` must already be importable (editable install is
@@ -88,31 +87,14 @@ sys.modules["mcp.server.fastmcp"] = _mcp_fastmcp
 # ---------------------------------------------------------------------------
 
 import pytest  # noqa: E402
-import httpx  # noqa: E402
-import respx  # noqa: E402
 
-from dk.mcp.envelope import (
-    DkCapabilities,
-    ErrorEnvelope,
-    SuccessEnvelope,
-)
-from dk.mcp.routes import (
-    DEFAULT_BASE_URL,
-    KERNEL_ONLY_TOOLS,
-    ROUTE_MAP,
-    ROUTE_MODE,
-    TOOL_MODE_REQUIREMENT,
-    TTD_ONLY_TOOLS,
-    USER_ONLY_TOOLS,
-    compute_advertised_tools,
-)
-import dk.mcp.dk_http_client  # noqa: E402
 from dk.mcp.dk_http_client import (  # noqa: E402
-    DKBackendError,
     DKClientConfig,
     DKHttpClient,
 )
-
+from dk.mcp.routes import (  # noqa: E402
+    DEFAULT_BASE_URL,
+)
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -158,6 +140,7 @@ def http_response(payload: dict | str, status: int = 200) -> dict:
         content_type = "text/plain"
     else:
         import json
+
         body = json.dumps(payload)
         content_type = "application/json"
     return {

@@ -10,6 +10,7 @@ Phase A/B subcommand methods exist on the client.  These tests verify:
   - Required string fields are auto-validated (DK_BAD_ARGUMENT)
   - Hand-written overrides (in HAND_WRITTEN_METHODS) are not replaced
 """
+
 from __future__ import annotations
 
 import dataclasses
@@ -20,7 +21,6 @@ import pytest
 
 import dk.mcp.dk_http_client as dk_http_client
 from dk.mcp.dk_http_client import DKBackendError, DKClientConfig, DKHttpClient
-
 
 # ---------------------------------------------------------------------------
 # Registry integrity
@@ -33,9 +33,7 @@ class TestSubcommandRegistry:
 
     def test_every_registry_value_is_a_dataclass(self):
         for name, cls in dk_http_client.SUBCOMMAND_REGISTRY.items():
-            assert is_dataclass(cls), (
-                f"SUBCOMMAND_REGISTRY[{name!r}] = {cls} is not a dataclass"
-            )
+            assert is_dataclass(cls), f"SUBCOMMAND_REGISTRY[{name!r}] = {cls} is not a dataclass"
 
     def test_every_registry_method_attached(self):
         """The class has a method for every registry entry."""
@@ -72,10 +70,10 @@ class TestGeneratedClientMethods:
     @pytest.mark.parametrize(
         "method_name",
         [
-            "dbgdata",        # no required fields
-            "sid",            # address required
-            "ls_processes",   # session_id required
-            "ttd_calls",      # no required fields
+            "dbgdata",  # no required fields
+            "sid",  # address required
+            "ls_processes",  # session_id required
+            "ttd_calls",  # no required fields
         ],
     )
     def test_method_signature(self, method_name):
@@ -89,13 +87,11 @@ class TestGeneratedClientMethods:
         # Compare against the corresponding Args class
         args_class = dk_http_client.SUBCOMMAND_REGISTRY[method_name]
         expected_required = {
-            f.name for f in fields(args_class)
+            f.name
+            for f in fields(args_class)
             if f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING
         }
-        actual_required = {
-            p.name for p in params[1:]
-            if p.default is inspect.Parameter.empty
-        }
+        actual_required = {p.name for p in params[1:] if p.default is inspect.Parameter.empty}
         assert actual_required == expected_required, (
             f"{method_name}: expected required={expected_required}, "
             f"actual required={actual_required}"

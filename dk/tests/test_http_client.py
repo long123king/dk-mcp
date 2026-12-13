@@ -2,6 +2,7 @@
 
 Uses respx to mock the dk C++ backend at the httpx transport level.
 """
+
 from __future__ import annotations
 
 import json
@@ -15,7 +16,6 @@ from dk.mcp.dk_http_client import (
     DKClientConfig,
     DKHttpClient,
 )
-
 
 # ---------------------------------------------------------------------------
 # GET requests — v1 routes
@@ -64,9 +64,7 @@ class TestGetRequests:
     @respx.mock
     def test_environment(self, client, base_url):
         respx.get(f"{base_url}/api/environment").mock(
-            return_value=httpx.Response(
-                200, json={"schemaVersion": "1.0", "available": True}
-            )
+            return_value=httpx.Response(200, json={"schemaVersion": "1.0", "available": True})
         )
         result = client.environment()
         assert result["ok"] is True
@@ -350,16 +348,16 @@ class TestTtdPosition:
     @respx.mock
     def test_ttd_seek_rewind(self, client, base_url):
         # ttd_seek does: POST !tt ..., then GET dx @$curpos.IQ
-        post_route = respx.route(
-            method="POST", url=f"{base_url}/api/command/execute"
-        ).mock(return_value=httpx.Response(
-            200, json={"schemaVersion": "1.0", "command": {"output": "ok"}}
-        ))
-        get_route = respx.route(
-            method="GET", url__regex=r".*/api/command/execute.*"
-        ).mock(return_value=httpx.Response(
-            200, json={"schemaVersion": "1.0", "command": {"output": "0:0"}}
-        ))
+        post_route = respx.route(method="POST", url=f"{base_url}/api/command/execute").mock(
+            return_value=httpx.Response(
+                200, json={"schemaVersion": "1.0", "command": {"output": "ok"}}
+            )
+        )
+        get_route = respx.route(method="GET", url__regex=r".*/api/command/execute.*").mock(
+            return_value=httpx.Response(
+                200, json={"schemaVersion": "1.0", "command": {"output": "0:0"}}
+            )
+        )
         result = client.ttd_seek(rewind=True)
         assert result["ok"] is True
         assert post_route.calls.call_count == 1
@@ -369,16 +367,16 @@ class TestTtdPosition:
 
     @respx.mock
     def test_ttd_seek_with_time_ratio(self, client, base_url):
-        post_route = respx.route(
-            method="POST", url=f"{base_url}/api/command/execute"
-        ).mock(return_value=httpx.Response(
-            200, json={"schemaVersion": "1.0", "command": {"output": "ok"}}
-        ))
-        respx.route(
-            method="GET", url__regex=r".*/api/command/execute.*"
-        ).mock(return_value=httpx.Response(
-            200, json={"schemaVersion": "1.0", "command": {"output": "0.25"}}
-        ))
+        post_route = respx.route(method="POST", url=f"{base_url}/api/command/execute").mock(
+            return_value=httpx.Response(
+                200, json={"schemaVersion": "1.0", "command": {"output": "ok"}}
+            )
+        )
+        respx.route(method="GET", url__regex=r".*/api/command/execute.*").mock(
+            return_value=httpx.Response(
+                200, json={"schemaVersion": "1.0", "command": {"output": "0.25"}}
+            )
+        )
         result = client.ttd_seek(time_ratio=0.25)
         assert result["ok"] is True
         body = json.loads(post_route.calls.last.request.content)
@@ -408,13 +406,15 @@ class TestPhaseACommands:
             ("help", {}, "!dk help"),
             ("help", {"command": "vad"}, "!dk help vad"),
             ("read_memory_typed", {"address": "0x1", "count": 8}, "!dk as_qword 0x1 8"),
-            ("read_memory_typed", {"address": "0x1", "count": 8, "format": "byte"}, "!dk as_mem 0x1 8"),
+            (
+                "read_memory_typed",
+                {"address": "0x1", "count": 8, "format": "byte"},
+                "!dk as_mem 0x1 8",
+            ),
         ],
     )
     @respx.mock
-    def test_phase_a_command_is_correct(
-        self, client, base_url, method, args, expected_sub
-    ):
+    def test_phase_a_command_is_correct(self, client, base_url, method, args, expected_sub):
         respx.post(f"{base_url}/api/command/execute").mock(
             return_value=httpx.Response(
                 200, json={"schemaVersion": "1.0", "command": {"output": "ok"}}
@@ -475,7 +475,11 @@ class TestPhaseBCommands:
             ("carve_strs", {"address": "0x1", "length": 0x100}, "!dk carve_strs 0x1 256"),
             ("carve_ustrs", {"address": "0x1", "length": 0x100}, "!dk carve_ustrs 0x1 256"),
             ("page_2_svg", {"address": "0x1", "filename": "f.svg"}, "!dk page_2_svg 0x1 f.svg"),
-            ("pages_2_svg", {"address": "0x1", "count": 4, "filename": "f.svg"}, "!dk pages_2_svg 0x1 4 f.svg"),
+            (
+                "pages_2_svg",
+                {"address": "0x1", "count": 4, "filename": "f.svg"},
+                "!dk pages_2_svg 0x1 4 f.svg",
+            ),
             ("sessions", {}, "!dk sessions"),
             ("sessionpool", {}, "!dk sessionpool"),
             ("args", {}, "!dk args"),
@@ -509,7 +513,11 @@ class TestPhaseBCommands:
             ("usearch_astr", {"text": "hello"}, "!dk usearch_astr hello"),
             ("usearch_ustr", {"text": "world"}, "!dk usearch_ustr world"),
             ("usearch_bytes", {"bytes_hex": "90 90"}, "!dk usearch_bytes 90 90"),
-            ("usearch_addr_mask", {"bytes_hex": "DE AD", "mask_hex": "FF 00"}, "!dk usearch_addr_mask DE AD FF 00"),
+            (
+                "usearch_addr_mask",
+                {"bytes_hex": "DE AD", "mask_hex": "FF 00"},
+                "!dk usearch_addr_mask DE AD FF 00",
+            ),
             ("usearch_addr", {"address": "0x1"}, "!dk usearch_addr 0x1"),
             ("uaddr_ref_disp", {"address": "0x1"}, "!dk uaddr_ref_disp 0x1"),
             ("uaddr_ref_by", {"address": "0x1"}, "!dk uaddr_ref_by 0x1"),
@@ -525,9 +533,7 @@ class TestPhaseBCommands:
         ],
     )
     @respx.mock
-    def test_phase_b_command_is_correct(
-        self, client, base_url, method, args, expected_sub
-    ):
+    def test_phase_b_command_is_correct(self, client, base_url, method, args, expected_sub):
         respx.post(f"{base_url}/api/command/execute").mock(
             return_value=httpx.Response(
                 200, json={"schemaVersion": "1.0", "command": {"output": "ok"}}

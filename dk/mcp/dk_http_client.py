@@ -16,9 +16,9 @@ from dk.mcp.models import (
     ArgsArgs,
     BigPoolArgs,
     CallArgs,
-    CCallArgs,
     CarveStrsArgs,
     CarveUStrsArgs,
+    CCallArgs,
     CurContextArgs,
     DbgDataArgs,
     DumpProcessArgs,
@@ -63,9 +63,9 @@ from dk.mcp.models import (
     PageRenderArgs,
     PageRenderCodeArgs,
     PageRenderDataArgs,
-    PageSvgArgs,
     Pages2SvgArgs,
     PagesArgs,
+    PageSvgArgs,
     PageTableArgs,
     PeArgs,
     PeGuidArgs,
@@ -86,8 +86,8 @@ from dk.mcp.models import (
     StringsArgs,
     ThreadsArgs,
     TokenArgs,
-    TtdCallstackAtArgs,
     TtdCallsArgs,
+    TtdCallstackAtArgs,
     TtdMemAccessArgs,
     TtdMemUseArgs,
     TtdPageAtArgs,
@@ -103,12 +103,12 @@ from dk.mcp.models import (
     UAddrRefDispArgs,
     UAddrRefTreeArgs,
     UnloadedPeArgs,
-    UserRegistersArgs,
     USearchAddrArgs,
     USearchAddrMaskArgs,
     USearchAStrArgs,
     USearchBytesArgs,
     USearchUStrArgs,
+    UserRegistersArgs,
     UStacksArgs,
     VadArgs,
     VaRegionsArgs,
@@ -120,9 +120,7 @@ from dk.mcp.routes import (
 )
 
 
-def _extract_pointer_size(
-    data: dict[str, Any], session: dict[str, Any]
-) -> int | None:
+def _extract_pointer_size(data: dict[str, Any], session: dict[str, Any]) -> int | None:
     """Best-effort detection of the target's pointer size from a dk capabilities payload.
 
     Checks (in order):
@@ -210,7 +208,7 @@ def validate_address_param(
     if n & ~mask:
         raise DKBackendError(
             "DK_BAD_ARGUMENT",
-            f"{name}={value!r} does not fit in a {pointer_size*8}-bit "
+            f"{name}={value!r} does not fit in a {pointer_size * 8}-bit "
             f"address space (target is {pointer_size}-byte pointer)",
         )
 
@@ -271,96 +269,98 @@ class DKClientConfig:
 
 SUBCOMMAND_REGISTRY: dict[str, type] = {
     # Phase A — simple
-    "help":            HelpArgs,
-    "list_processes":  ListProcessesArgs,
-    "user_registers":  UserRegistersArgs,
-    "big_pool":        BigPoolArgs,
-    "khandles":        KHandlesArgs,
+    "help": HelpArgs,
+    "list_processes": ListProcessesArgs,
+    "user_registers": UserRegistersArgs,
+    "big_pool": BigPoolArgs,
+    "khandles": KHandlesArgs,
     # Phase A — required-arg (auto-validated)
-    "dump_process":    DumpProcessArgs,
-    "page_table":      PageTableArgs,
-    "vad":             VadArgs,
-    "handle_table":    HandleTableArgs,
+    "dump_process": DumpProcessArgs,
+    "page_table": PageTableArgs,
+    "vad": VadArgs,
+    "handle_table": HandleTableArgs,
     # Phase B
-    "dbgdata":              DbgDataArgs,
-    "sid":                  SidArgs,
-    "token":                TokenArgs,
-    "ps_flags":             PsFlagsArgs,
-    "obj":                  ObjArgs,
-    "gobj":                 GObjArgs,
-    "obj_dir":              ObjDirArgs,
-    "types":                TypesArgs,
-    "load_dml":             LoadDmlArgs,
-    "threads":              ThreadsArgs,
-    "size":                 SizeArgs,
-    "va_regions":           VaRegionsArgs,
-    "pages":                PagesArgs,
-    "hole":                 HoleArgs,
-    "poolhdr":              PoolHdrArgs,
-    "poolrange":            PoolRangeArgs,
-    "pooltrack":            PoolTrackArgs,
-    "poolmetrics":          PoolMetricsArgs,
-    "free_pool":            FreePoolArgs,
-    "ex_mem":               ExMemArgs,
-    "page_2_svg":           Page2SvgArgs,
-    "pages_2_svg":          Pages2SvgArgs,
-    "sessions":             SessionsArgs,
-    "sessionpool":          SessionPoolArgs,
-    "args":                 ArgsArgs,
-    "link":                 LinkArgs,
-    "flink":                FlinkArgs,
-    "kall":                 KAllArgs,
-    "pkall":                PkAllArgs,
-    "peguid":               PeGuidArgs,
-    "pe_hdr":               PeHdrArgs,
-    "ls_model":             LsModelArgs,
-    "ls_sessions":          LsSessionsArgs,
-    "ls_processes":         LsProcessesArgs,
-    "ls_threads":           LsThreadsArgs,
-    "ls_modules":           LsModulesArgs,
-    "ls_handles":           LsHandlesArgs,
-    "ps_ttd":               PsTtdArgs,
-    "session_ttd":          SessionTtdArgs,
-    "ttd_calls":            TtdCallsArgs,
-    "ttd_vis_info":         TtdVisInfoArgs,
-    "ttd_mem_access":       TtdMemAccessArgs,
-    "ttd_mem_use":          TtdMemUseArgs,
-    "cur_context":          CurContextArgs,
-    "mobj":                 MobjArgs,
-    "mobj_at":              MobjAtArgs,
-    "call":                 CallArgs,
-    "ccall":                CCallArgs,
-    "ldttd":                LdTtdArgs,
-    "ldttd_by_range":       LdTtdByRangeArgs,
-    "dump_ttd_events":      DumpTtdEventsArgs,
+    "dbgdata": DbgDataArgs,
+    "sid": SidArgs,
+    "token": TokenArgs,
+    "ps_flags": PsFlagsArgs,
+    "obj": ObjArgs,
+    "gobj": GObjArgs,
+    "obj_dir": ObjDirArgs,
+    "types": TypesArgs,
+    "load_dml": LoadDmlArgs,
+    "threads": ThreadsArgs,
+    "size": SizeArgs,
+    "va_regions": VaRegionsArgs,
+    "pages": PagesArgs,
+    "hole": HoleArgs,
+    "poolhdr": PoolHdrArgs,
+    "poolrange": PoolRangeArgs,
+    "pooltrack": PoolTrackArgs,
+    "poolmetrics": PoolMetricsArgs,
+    "free_pool": FreePoolArgs,
+    "ex_mem": ExMemArgs,
+    "page_2_svg": Page2SvgArgs,
+    "pages_2_svg": Pages2SvgArgs,
+    "sessions": SessionsArgs,
+    "sessionpool": SessionPoolArgs,
+    "args": ArgsArgs,
+    "link": LinkArgs,
+    "flink": FlinkArgs,
+    "kall": KAllArgs,
+    "pkall": PkAllArgs,
+    "peguid": PeGuidArgs,
+    "pe_hdr": PeHdrArgs,
+    "ls_model": LsModelArgs,
+    "ls_sessions": LsSessionsArgs,
+    "ls_processes": LsProcessesArgs,
+    "ls_threads": LsThreadsArgs,
+    "ls_modules": LsModulesArgs,
+    "ls_handles": LsHandlesArgs,
+    "ps_ttd": PsTtdArgs,
+    "session_ttd": SessionTtdArgs,
+    "ttd_calls": TtdCallsArgs,
+    "ttd_vis_info": TtdVisInfoArgs,
+    "ttd_mem_access": TtdMemAccessArgs,
+    "ttd_mem_use": TtdMemUseArgs,
+    "cur_context": CurContextArgs,
+    "mobj": MobjArgs,
+    "mobj_at": MobjAtArgs,
+    "call": CallArgs,
+    "ccall": CCallArgs,
+    "ldttd": LdTtdArgs,
+    "ldttd_by_range": LdTtdByRangeArgs,
+    "dump_ttd_events": DumpTtdEventsArgs,
     "dump_ttd_events_to_csv": DumpTtdEventsToCsvArgs,
-    "usearch_astr":         USearchAStrArgs,
-    "usearch_ustr":         USearchUStrArgs,
-    "usearch_bytes":        USearchBytesArgs,
-    "usearch_addr_mask":    USearchAddrMaskArgs,
-    "usearch_addr":         USearchAddrArgs,
-    "uaddr_ref_disp":       UAddrRefDispArgs,
-    "uaddr_ref_by":         UAddrRefByArgs,
-    "uaddr_ref_tree":       UAddrRefTreeArgs,
-    "uaddr_analyze":        UAddrAnalyzeArgs,
-    "uaddr_analyze2":       UAddrAnalyze2Args,
-    "uaddr_analyze_svg":    UAddrAnalyzeSvgArgs,
-    "ustacks":              UStacksArgs,
-    "unloaded_pe":          UnloadedPeArgs,
-    "heap_ssum":            HeapSsumArgs,
-    "heap_bysize":          HeapBysizeArgs,
-    "heap_oversize":        HeapOversizeArgs,
+    "usearch_astr": USearchAStrArgs,
+    "usearch_ustr": USearchUStrArgs,
+    "usearch_bytes": USearchBytesArgs,
+    "usearch_addr_mask": USearchAddrMaskArgs,
+    "usearch_addr": USearchAddrArgs,
+    "uaddr_ref_disp": UAddrRefDispArgs,
+    "uaddr_ref_by": UAddrRefByArgs,
+    "uaddr_ref_tree": UAddrRefTreeArgs,
+    "uaddr_analyze": UAddrAnalyzeArgs,
+    "uaddr_analyze2": UAddrAnalyze2Args,
+    "uaddr_analyze_svg": UAddrAnalyzeSvgArgs,
+    "ustacks": UStacksArgs,
+    "unloaded_pe": UnloadedPeArgs,
+    "heap_ssum": HeapSsumArgs,
+    "heap_bysize": HeapBysizeArgs,
+    "heap_oversize": HeapOversizeArgs,
 }
 
 # Methods that need hand-written validation beyond the auto-validation
 # of required string fields.  These keep their original implementations
 # further down in the class.  Listed by tool name and reason.
-HAND_WRITTEN_METHODS: frozenset[str] = frozenset({
-    "read_memory_typed",  # format enum + count > 0
-    "modules",            # scope whitelist (all/user/kernel)
-    "carve_strs",         # length >= 1
-    "carve_ustrs",        # length >= 1
-})
+HAND_WRITTEN_METHODS: frozenset[str] = frozenset(
+    {
+        "read_memory_typed",  # format enum + count > 0
+        "modules",  # scope whitelist (all/user/kernel)
+        "carve_strs",  # length >= 1
+        "carve_ustrs",  # length >= 1
+    }
+)
 
 
 class DKHttpClient:
@@ -430,11 +430,7 @@ class DKHttpClient:
             # 405 METHOD_NOT_ALLOWED on a POST means the dk build is too old
             # to accept POST — fall back to GET for this one call so the
             # wrapper still works against the existing phase-2 backend.
-            if (
-                method == "POST"
-                and response.status_code == 405
-                and json_body is not None
-            ):
+            if method == "POST" and response.status_code == 405 and json_body is not None:
                 return self._request(
                     path,
                     params=params if params is not None else self._params_from_json(json_body),
@@ -503,6 +499,7 @@ class DKHttpClient:
         session's mode flags.
         """
         from datetime import datetime, timezone
+
         from dk.mcp.routes import compute_advertised_tools
 
         endpoint = ROUTE_MAP["dk_capabilities"]
@@ -626,10 +623,8 @@ class DKHttpClient:
         # Treat ``[\"\"]`` (list with one empty string) as empty too.
         lines = cmd.get("lines", [])
         if isinstance(lines, list):
-            lines = [l for l in lines if l]  # strip empty strings
-        if (not cmd.get("input")
-                and not cmd.get("output")
-                and not lines):
+            lines = [line for line in lines if line]  # strip empty strings
+        if not cmd.get("input") and not cmd.get("output") and not lines:
             return True
         return False
 
@@ -670,7 +665,10 @@ class DKHttpClient:
         return normalize_success(
             data,
             endpoint=endpoint,
-            details={"command": command, "method": "POST" if self.config.prefer_post_json else "GET"},
+            details={
+                "command": command,
+                "method": "POST" if self.config.prefer_post_json else "GET",
+            },
         )
 
     # -------------------------------------------------------------------------
@@ -884,8 +882,7 @@ class DKHttpClient:
             time_start_pct=time_start_pct,
             time_end_pct=time_end_pct,
         )
-        data = self._request(endpoint, params=args.to_query_params(),
-                             timeout=timeout_ms / 1000.0)
+        data = self._request(endpoint, params=args.to_query_params(), timeout=timeout_ms / 1000.0)
         return normalize_success(data, endpoint=endpoint)
 
     # -------------------------------------------------------------------------
@@ -909,7 +906,10 @@ class DKHttpClient:
         """
         endpoint = ROUTE_MAP["dk_get_registers"]
         args = TtdRegistersAtArgs(
-            major=major, minor=minor, time_ratio=time_ratio, thread_id=thread_id,
+            major=major,
+            minor=minor,
+            time_ratio=time_ratio,
+            thread_id=thread_id,
         )
         data = self._request(endpoint, params=args.to_query_params())
         return normalize_success(data, endpoint=endpoint, details=args.to_query_params())
@@ -925,7 +925,10 @@ class DKHttpClient:
         """Return the call stack at a given TTD position."""
         endpoint = ROUTE_MAP["dk_get_callstack"]
         args = TtdCallstackAtArgs(
-            major=major, minor=minor, time_ratio=time_ratio, thread_id=thread_id,
+            major=major,
+            minor=minor,
+            time_ratio=time_ratio,
+            thread_id=thread_id,
         )
         data = self._request(endpoint, params=args.to_query_params())
         return normalize_success(data, endpoint=endpoint, details=args.to_query_params())
@@ -942,8 +945,11 @@ class DKHttpClient:
         """Return the memory page at a given TTD position and address."""
         endpoint = ROUTE_MAP["dk_page"]
         args = TtdPageAtArgs(
-            address=address, major=major, minor=minor,
-            time_ratio=time_ratio, thread_id=thread_id,
+            address=address,
+            major=major,
+            minor=minor,
+            time_ratio=time_ratio,
+            thread_id=thread_id,
         )
         data = self._request(endpoint, params=args.to_query_params())
         return normalize_success(data, endpoint=endpoint, details=args.to_query_params())
@@ -960,8 +966,11 @@ class DKHttpClient:
         """Return the SVG-rendered memory page at a given TTD position and address."""
         endpoint = ROUTE_MAP["dk_page_svg"]
         args = TtdPageSvgAtArgs(
-            address=address, major=major, minor=minor,
-            time_ratio=time_ratio, thread_id=thread_id,
+            address=address,
+            major=major,
+            minor=minor,
+            time_ratio=time_ratio,
+            thread_id=thread_id,
         )
         data = self._request(endpoint, params=args.to_query_params())
         return normalize_success(data, endpoint=endpoint, details=args.to_query_params())
@@ -982,7 +991,10 @@ class DKHttpClient:
         current cursor position via `dx @$curpos.IQ`.
         """
         seek_args = TtdSeekArgs(
-            major=major, minor=minor, time_ratio=time_ratio, rewind=rewind,
+            major=major,
+            minor=minor,
+            time_ratio=time_ratio,
+            rewind=rewind,
         )
         seek_command = seek_args.to_windbg_command()
 
@@ -1013,12 +1025,15 @@ class DKHttpClient:
             {
                 "seek_command": seek_command,
                 "seek_result": seek_result.get("data", seek_result),
-                "current_position_text": curpos_result.get("data", {}).get(
-                    "command", {}
-                ).get("output", ""),
+                "current_position_text": curpos_result.get("data", {})
+                .get("command", {})
+                .get("output", ""),
             },
             endpoint=endpoint,
-            details={"command": seek_command, "method": "POST" if self.config.prefer_post_json else "GET"},
+            details={
+                "command": seek_command,
+                "method": "POST" if self.config.prefer_post_json else "GET",
+            },
         )
 
     # -------------------------------------------------------------------------
@@ -1154,7 +1169,13 @@ def _make_subcommand_method(args_class: type) -> Any:
     optional: list[tuple[str, type, Any]] = []
     for f in fields(args_class):
         if f.default is not dataclasses.MISSING or f.default_factory is not dataclasses.MISSING:  # type: ignore[misc]
-            optional.append((f.name, str(f.type), f.default if f.default is not dataclasses.MISSING else f.default_factory()))  # type: ignore[misc]
+            optional.append(
+                (
+                    f.name,
+                    str(f.type),
+                    f.default if f.default is not dataclasses.MISSING else f.default_factory(),
+                )
+            )  # type: ignore[misc]
         else:
             required.append((f.name, str(f.type)))
 
@@ -1231,9 +1252,7 @@ def _validate_subcommand_registry() -> None:
     generated function source is valid and contains the right Args class."""
     for method_name, args_class in SUBCOMMAND_REGISTRY.items():
         if not hasattr(DKHttpClient, method_name):
-            raise ValueError(
-                f"SUBCOMMAND_REGISTRY entry {method_name!r} did not attach a method"
-            )
+            raise ValueError(f"SUBCOMMAND_REGISTRY entry {method_name!r} did not attach a method")
         if not (is_dataclass(args_class) and dataclasses.is_dataclass(args_class)):
             raise ValueError(
                 f"SUBCOMMAND_REGISTRY entry {method_name!r}: {args_class} is not a dataclass"

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Any
-
 SOURCE_NAME = "dk"
 DEFAULT_TIMEOUT_SECS = 10.0
 DEFAULT_MAX_FRAMES = 40
@@ -11,39 +9,41 @@ DEFAULT_BASE_URL = "http://127.0.0.1:8080"
 # These are used by the MCP client when no explicit timeout is provided.
 # The dk backend enforces its own soft timeout independently.
 OPERATION_TIMEOUTS: dict[str, float] = {
-    "/api/ttd/mem-access":     60.0,   # TTD memory access can scan many events
-    "/api/function-calls":     120.0,  # function-call search over full trace
-    "/api/command/execute":    30.0,   # arbitrary WinDbg commands may block
-    "/api/strings":            30.0,   # large memory scans
+    "/api/ttd/mem-access": 60.0,  # TTD memory access can scan many events
+    "/api/function-calls": 120.0,  # function-call search over full trace
+    "/api/command/execute": 30.0,  # arbitrary WinDbg commands may block
+    "/api/strings": 30.0,  # large memory scans
 }
 
 # Structured backend routes. Tools that target one of these endpoints
 # are classified as "structured" tier in :mod:`tiers`. The set is
 # exported for callers that want to introspect route structure (e.g.
 # docs, dashboards) without depending on the full tier module.
-STRUCTURED_ROUTES: frozenset[str] = frozenset({
-    "/api/server/status",
-    "/api/server/stop",
-    "/api/capabilities",
-    "/api/environment",
-    "/api/registers",
-    "/api/callstack",
-    "/api/ttd/threads",
-    "/api/ttd/modules",
-    "/api/ttd/trace-info",
-    "/api/ttd/events/lifetime",
-    "/api/memory/layout",
-    "/api/strings",
-    "/api/pe",
-    "/api/page",
-    "/api/page/svg",
-    "/api/page/render",
-    "/api/page/render/code",
-    "/api/page/render/data",
-    "/api/model",
-    "/api/function-calls",
-    "/api/ttd/mem-access",
-})
+STRUCTURED_ROUTES: frozenset[str] = frozenset(
+    {
+        "/api/server/status",
+        "/api/server/stop",
+        "/api/capabilities",
+        "/api/environment",
+        "/api/registers",
+        "/api/callstack",
+        "/api/ttd/threads",
+        "/api/ttd/modules",
+        "/api/ttd/trace-info",
+        "/api/ttd/events/lifetime",
+        "/api/memory/layout",
+        "/api/strings",
+        "/api/pe",
+        "/api/page",
+        "/api/page/svg",
+        "/api/page/render",
+        "/api/page/render/code",
+        "/api/page/render/data",
+        "/api/model",
+        "/api/function-calls",
+        "/api/ttd/mem-access",
+    }
+)
 
 
 def is_structured_route(route: str) -> bool:
@@ -169,118 +169,124 @@ ROUTE_MAP: dict[str, str] = {
 # Map from dk backend route → mode tag the route requires to be enabled.
 # Tags: "ok" | "ttd" | "usermode" | "kernelmode"
 ROUTE_MODE: dict[str, str] = {
-    "/api/server/status":       "ok",
-    "/api/server/stop":         "ok",
-    "/api/capabilities":        "ok",
-    "/api/environment":         "ok",
-    "/api/registers":           "ok",
-    "/api/callstack":           "ok",
-    "/api/ttd/threads":         "ttd",
-    "/api/ttd/modules":         "ok",
-    "/api/ttd/trace-info":      "ok",
+    "/api/server/status": "ok",
+    "/api/server/stop": "ok",
+    "/api/capabilities": "ok",
+    "/api/environment": "ok",
+    "/api/registers": "ok",
+    "/api/callstack": "ok",
+    "/api/ttd/threads": "ttd",
+    "/api/ttd/modules": "ok",
+    "/api/ttd/trace-info": "ok",
     "/api/ttd/events/lifetime": "ttd",
-    "/api/command/execute":     "ok",
-    "/api/memory/layout":       "ok",
-    "/api/strings":             "usermode",
-    "/api/pe":                  "ok",
-    "/api/page":                "ok",
-    "/api/page/svg":            "ok",
-    "/api/page/render":         "ok",
-    "/api/page/render/code":    "ok",
-    "/api/page/render/data":    "ok",
-    "/api/model":               "ok",
-    "/api/function-calls":      "ttd",
-    "/api/ttd/mem-access":      "ttd",
+    "/api/command/execute": "ok",
+    "/api/memory/layout": "ok",
+    "/api/strings": "usermode",
+    "/api/pe": "ok",
+    "/api/page": "ok",
+    "/api/page/svg": "ok",
+    "/api/page/render": "ok",
+    "/api/page/render/code": "ok",
+    "/api/page/render/data": "ok",
+    "/api/model": "ok",
+    "/api/function-calls": "ttd",
+    "/api/ttd/mem-access": "ttd",
 }
 
 # Kernel-only command wrappers — the `!dk` subcommand is a no-op (or
 # errors) in pure user-mode sessions.
-KERNEL_ONLY_TOOLS: frozenset[str] = frozenset({
-    "dk_list_processes",       # !dk pses — kernel process enumeration
-    "dk_dump_process",         # !dk process — EPROCESS inspection
-    "dk_page_table",           # !dk page — page-table walk
-    "dk_pages",                # !dk pages — page table entries for region
-    "dk_vad",                  # !dk vad — MMVAD inspection
-    "dk_hole",                 # !dk hole — memory hole inspection
-    "dk_big_pool",             # !dk bigpool — kernel pool
-    "dk_handle_table",         # !dk handle_table — kernel handle table
-    "dk_khandles",             # !dk khandles — kernel handle enumeration
-    "dk_dbgdata",              # !dk dbgdata — debugger data block
-    "dk_sid",                  # !dk sid — SID
-    "dk_token",                # !dk token — security token
-    "dk_ps_flags",             # !dk ps_flags — process flags
-    "dk_obj",                  # !dk obj — object header
-    "dk_gobj",                 # !dk gobj — global object directory
-    "dk_obj_dir",              # !dk obj_dir — object directory
-    "dk_modules",              # !dk lmu/lmk — module enumeration
-    "dk_size",                 # !dk size — size format
-    "dk_va_regions",           # !dk va_regions — VA region analysis
-    "dk_poolhdr",              # !dk poolhdr — pool header
-    "dk_poolrange",            # !dk poolrange — pool range
-    "dk_pooltrack",            # !dk pooltrack — pool tracking
-    "dk_poolmetrics",          # !dk poolmetrics — pool metrics
-    "dk_free_pool",            # !dk free_pool — free pool chunks
-    "dk_sessions",             # !dk sessions — session list
-    "dk_sessionpool",          # !dk sessionpool — session pool
-    "dk_kall",                 # !dk kall — all stacks
-    "dk_pkall",                # !dk pkall — all-process stacks
-    "dk_link",                 # !dk link — list link
-    "dk_flink",                # !dk flink — forward link
-    "dk_cur_context",          # !dk cur_context — current context
-    "dk_ls_model",             # !dk ls_model — model objects
-    "dk_ls_sessions",          # !dk ls_sessions — model sessions
-    "dk_ls_processes",         # !dk ls_processes — model processes
-    "dk_ls_threads",           # !dk ls_threads — model threads
-    "dk_ls_modules",           # !dk ls_modules — model modules
-    "dk_ls_handles",           # !dk ls_handles — model handles
-    "dk_ps_ttd",               # !dk ps_ttd — process TTD info
-    "dk_session_ttd",          # !dk session_ttd — session TTD info
-    "dk_mobj",                 # !dk mobj — model object dump
-    "dk_mobj_at",              # !dk mobj_at — model object at index
-    "dk_call",                 # !dk call — call function
-    "dk_ccall",                # !dk ccall — custom call
-    "dk_types",                # !dk types — managed types
-    "dk_peguid",               # !dk peguid — PE GUID
-    "dk_pe_hdr",               # !dk pe_hdr — PE header
-})
+KERNEL_ONLY_TOOLS: frozenset[str] = frozenset(
+    {
+        "dk_list_processes",  # !dk pses — kernel process enumeration
+        "dk_dump_process",  # !dk process — EPROCESS inspection
+        "dk_page_table",  # !dk page — page-table walk
+        "dk_pages",  # !dk pages — page table entries for region
+        "dk_vad",  # !dk vad — MMVAD inspection
+        "dk_hole",  # !dk hole — memory hole inspection
+        "dk_big_pool",  # !dk bigpool — kernel pool
+        "dk_handle_table",  # !dk handle_table — kernel handle table
+        "dk_khandles",  # !dk khandles — kernel handle enumeration
+        "dk_dbgdata",  # !dk dbgdata — debugger data block
+        "dk_sid",  # !dk sid — SID
+        "dk_token",  # !dk token — security token
+        "dk_ps_flags",  # !dk ps_flags — process flags
+        "dk_obj",  # !dk obj — object header
+        "dk_gobj",  # !dk gobj — global object directory
+        "dk_obj_dir",  # !dk obj_dir — object directory
+        "dk_modules",  # !dk lmu/lmk — module enumeration
+        "dk_size",  # !dk size — size format
+        "dk_va_regions",  # !dk va_regions — VA region analysis
+        "dk_poolhdr",  # !dk poolhdr — pool header
+        "dk_poolrange",  # !dk poolrange — pool range
+        "dk_pooltrack",  # !dk pooltrack — pool tracking
+        "dk_poolmetrics",  # !dk poolmetrics — pool metrics
+        "dk_free_pool",  # !dk free_pool — free pool chunks
+        "dk_sessions",  # !dk sessions — session list
+        "dk_sessionpool",  # !dk sessionpool — session pool
+        "dk_kall",  # !dk kall — all stacks
+        "dk_pkall",  # !dk pkall — all-process stacks
+        "dk_link",  # !dk link — list link
+        "dk_flink",  # !dk flink — forward link
+        "dk_cur_context",  # !dk cur_context — current context
+        "dk_ls_model",  # !dk ls_model — model objects
+        "dk_ls_sessions",  # !dk ls_sessions — model sessions
+        "dk_ls_processes",  # !dk ls_processes — model processes
+        "dk_ls_threads",  # !dk ls_threads — model threads
+        "dk_ls_modules",  # !dk ls_modules — model modules
+        "dk_ls_handles",  # !dk ls_handles — model handles
+        "dk_ps_ttd",  # !dk ps_ttd — process TTD info
+        "dk_session_ttd",  # !dk session_ttd — session TTD info
+        "dk_mobj",  # !dk mobj — model object dump
+        "dk_mobj_at",  # !dk mobj_at — model object at index
+        "dk_call",  # !dk call — call function
+        "dk_ccall",  # !dk ccall — custom call
+        "dk_types",  # !dk types — managed types
+        "dk_peguid",  # !dk peguid — PE GUID
+        "dk_pe_hdr",  # !dk pe_hdr — PE header
+    }
+)
 
 # User-only command wrappers.
-USER_ONLY_TOOLS: frozenset[str] = frozenset({
-    "dk_user_registers",       # !dk uregs
-    "dk_unloaded_pe",          # !dk unloaded_pe
-    "dk_heap_ssum",            # !dk heap_ssum
-    "dk_heap_bysize",          # !dk heap_bysize
-    "dk_heap_oversize",        # !dk heap_oversize
-    "dk_ustacks",              # !dk ustacks
-    "dk_usearch_astr",         # !dk usearch_astr
-    "dk_usearch_ustr",         # !dk usearch_ustr
-    "dk_usearch_bytes",        # !dk usearch_bytes
-    "dk_usearch_addr_mask",    # !dk usearch_addr_mask
-    "dk_usearch_addr",         # !dk usearch_addr
-    "dk_uaddr_ref_disp",       # !dk uaddr_ref_disp
-    "dk_uaddr_ref_by",         # !dk uaddr_ref_by
-    "dk_uaddr_ref_tree",       # !dk uaddr_ref_tree
-    "dk_uaddr_analyze",        # !dk uaddr_analyze
-    "dk_uaddr_analyze2",       # !dk uaddr_analyze2
-    "dk_uaddr_analyze_svg",    # !dk uaddr_analyze_svg
-})
+USER_ONLY_TOOLS: frozenset[str] = frozenset(
+    {
+        "dk_user_registers",  # !dk uregs
+        "dk_unloaded_pe",  # !dk unloaded_pe
+        "dk_heap_ssum",  # !dk heap_ssum
+        "dk_heap_bysize",  # !dk heap_bysize
+        "dk_heap_oversize",  # !dk heap_oversize
+        "dk_ustacks",  # !dk ustacks
+        "dk_usearch_astr",  # !dk usearch_astr
+        "dk_usearch_ustr",  # !dk usearch_ustr
+        "dk_usearch_bytes",  # !dk usearch_bytes
+        "dk_usearch_addr_mask",  # !dk usearch_addr_mask
+        "dk_usearch_addr",  # !dk usearch_addr
+        "dk_uaddr_ref_disp",  # !dk uaddr_ref_disp
+        "dk_uaddr_ref_by",  # !dk uaddr_ref_by
+        "dk_uaddr_ref_tree",  # !dk uaddr_ref_tree
+        "dk_uaddr_analyze",  # !dk uaddr_analyze
+        "dk_uaddr_analyze2",  # !dk uaddr_analyze2
+        "dk_uaddr_analyze_svg",  # !dk uaddr_analyze_svg
+    }
+)
 
 # TTD-only command wrappers.
-TTD_ONLY_TOOLS: frozenset[str] = frozenset({
-    "dk_ttd_registers_at",
-    "dk_ttd_callstack_at",
-    "dk_ttd_page_at",
-    "dk_ttd_page_svg_at",
-    "dk_ttd_seek",
-    "dk_ttd_calls",
-    "dk_ttd_vis_info",
-    "dk_ttd_mem_access",
-    "dk_ttd_mem_use",
-    "dk_dump_ttd_events",
-    "dk_dump_ttd_events_to_csv",
-    "dk_ldttd",
-    "dk_ldttd_by_range",
-})
+TTD_ONLY_TOOLS: frozenset[str] = frozenset(
+    {
+        "dk_ttd_registers_at",
+        "dk_ttd_callstack_at",
+        "dk_ttd_page_at",
+        "dk_ttd_page_svg_at",
+        "dk_ttd_seek",
+        "dk_ttd_calls",
+        "dk_ttd_vis_info",
+        "dk_ttd_mem_access",
+        "dk_ttd_mem_use",
+        "dk_dump_ttd_events",
+        "dk_dump_ttd_events_to_csv",
+        "dk_ldttd",
+        "dk_ldttd_by_range",
+    }
+)
 
 
 def _tool_mode(tool: str, route: str) -> str:
@@ -302,8 +308,7 @@ def _tool_mode(tool: str, route: str) -> str:
 
 # Reverse lookup: tool name → required mode tag (computed from ROUTE_MAP + ROUTE_MODE).
 TOOL_MODE_REQUIREMENT: dict[str, str] = {
-    tool: _tool_mode(tool, route)
-    for tool, route in ROUTE_MAP.items()
+    tool: _tool_mode(tool, route) for tool, route in ROUTE_MAP.items()
 }
 
 

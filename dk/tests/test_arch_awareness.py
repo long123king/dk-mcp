@@ -3,6 +3,7 @@ validate_address_param, and DkCapabilities arch surface.
 
 Reference: dk/docs/32bit-support.md Section 5.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -15,10 +16,10 @@ from dk.mcp.dk_http_client import (
 )
 from dk.mcp.envelope import DkCapabilities
 
-
 # ---------------------------------------------------------------------------
 # _parse_address
 # ---------------------------------------------------------------------------
+
 
 class TestParseAddress:
     @pytest.mark.parametrize(
@@ -48,6 +49,7 @@ class TestParseAddress:
 # ---------------------------------------------------------------------------
 # _extract_pointer_size
 # ---------------------------------------------------------------------------
+
 
 class TestExtractPointerSize:
     def test_top_level_pointerSize(self):
@@ -123,6 +125,7 @@ class TestExtractPointerSize:
 # validate_address_param
 # ---------------------------------------------------------------------------
 
+
 class TestValidateAddressParam:
     def test_noop_when_pointer_size_none(self):
         # Unknown arch → let the backend decide, never reject
@@ -141,9 +144,7 @@ class TestValidateAddressParam:
 
     def test_rejects_64bit_address_on_32bit_target(self):
         with pytest.raises(DKBackendError) as exc_info:
-            validate_address_param(
-                "image_base", "0xffffffff80000000", pointer_size=4
-            )
+            validate_address_param("image_base", "0xffffffff80000000", pointer_size=4)
         assert exc_info.value.error_code == "DK_BAD_ARGUMENT"
         assert "image_base" in exc_info.value.message
         assert "32-bit" in exc_info.value.message
@@ -178,6 +179,7 @@ class TestValidateAddressParam:
 # ---------------------------------------------------------------------------
 # DkCapabilities arch surface
 # ---------------------------------------------------------------------------
+
 
 class TestDkCapabilitiesArch:
     def test_to_dict_surfaces_arch_when_pointer_size_known(self):
@@ -253,6 +255,7 @@ class TestDkCapabilitiesArch:
 # validate_arch_address integration (via server.py helpers)
 # ---------------------------------------------------------------------------
 
+
 class TestValidateArchAddress:
     """Test the server-side validate_arch_address helper.
 
@@ -264,15 +267,17 @@ class TestValidateArchAddress:
 
     def test_validate_arch_address_is_importable(self):
         from dk.mcp.server import validate_arch_address
+
         assert callable(validate_arch_address)
 
     def test_get_pointer_size_is_importable(self):
         from dk.mcp.server import get_pointer_size
+
         assert callable(get_pointer_size)
 
     def test_address_params_use_a_helper(self):
         """Confirm that _a() is used in TOOL_REGISTRY and sets is_addr=True."""
-        from dk.mcp.server import _a, _p, TOOL_REGISTRY
+        from dk.mcp.server import TOOL_REGISTRY
 
         # Collect all tools that have at least one address param
         addr_tools: set[str] = set()

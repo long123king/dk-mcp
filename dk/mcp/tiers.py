@@ -33,6 +33,7 @@ lazily) so it can be imported without side effects, and it raises
 :class:`KeyError` for unknown tools to make drift between the registry
 and the tier map easy to detect.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -42,9 +43,9 @@ from typing import Any
 TIERS: tuple[str, ...] = ("structured", "ttd_mutating", "advanced")
 
 TIER_PREFIX: dict[str, str] = {
-    "structured":    "[structured]",
-    "ttd_mutating":  "[ttd-side-effect]",
-    "advanced":      "[advanced]",
+    "structured": "[structured]",
+    "ttd_mutating": "[ttd-side-effect]",
+    "advanced": "[advanced]",
 }
 
 
@@ -62,39 +63,45 @@ TIER_PREFIX: dict[str, str] = {
 
 
 # TTD-required tools. These tools will not work without a TTD session.
-_TTD_REQUIRED: frozenset[str] = frozenset({
-    # structured TTD routes
-    "dk_list_threads",
-    "dk_lifetime_events",
-    "dk_function_calls",
-    "dk_ttd_mem_access",
-    # ttd_mutating
-    "dk_ttd_seek",
-    "dk_ttd_registers_at",
-    "dk_ttd_callstack_at",
-    "dk_ttd_page_at",
-    "dk_ttd_page_svg_at",
-    # advanced (TTD-only command wrappers)
-    "dk_ttd_calls",
-    "dk_ttd_vis_info",
-    "dk_ttd_mem_use",
-    "dk_dump_ttd_events",
-    "dk_dump_ttd_events_to_csv",
-    "dk_ldttd",
-    "dk_ldttd_by_range",
-})
+_TTD_REQUIRED: frozenset[str] = frozenset(
+    {
+        # structured TTD routes
+        "dk_list_threads",
+        "dk_lifetime_events",
+        "dk_function_calls",
+        "dk_ttd_mem_access",
+        # ttd_mutating
+        "dk_ttd_seek",
+        "dk_ttd_registers_at",
+        "dk_ttd_callstack_at",
+        "dk_ttd_page_at",
+        "dk_ttd_page_svg_at",
+        # advanced (TTD-only command wrappers)
+        "dk_ttd_calls",
+        "dk_ttd_vis_info",
+        "dk_ttd_mem_use",
+        "dk_dump_ttd_events",
+        "dk_dump_ttd_events_to_csv",
+        "dk_ldttd",
+        "dk_ldttd_by_range",
+    }
+)
 
 # Tools that persistently mutate the debugger cursor.
 # All other ttd_*_at tools use a transient seek that is restored
 # before the route returns, so they are not in this set.
-_MUTATES_DEBUGGER: frozenset[str] = frozenset({
-    "dk_ttd_seek",
-})
+_MUTATES_DEBUGGER: frozenset[str] = frozenset(
+    {
+        "dk_ttd_seek",
+    }
+)
 
 # The single escape hatch: arbitrary command passthrough.
-_ESCAPE_HATCH: frozenset[str] = frozenset({
-    "dk_execute_command",
-})
+_ESCAPE_HATCH: frozenset[str] = frozenset(
+    {
+        "dk_execute_command",
+    }
+)
 
 
 def _build_tool_tier() -> dict[str, str]:
@@ -113,13 +120,15 @@ def _build_tool_tier() -> dict[str, str]:
     _STRUCTURED_ROUTES: frozenset[str] = STRUCTURED_ROUTES
 
     # TTD position-aware structured tools.
-    _TTD_MUTATING: frozenset[str] = frozenset({
-        "dk_ttd_seek",
-        "dk_ttd_registers_at",
-        "dk_ttd_callstack_at",
-        "dk_ttd_page_at",
-        "dk_ttd_page_svg_at",
-    })
+    _TTD_MUTATING: frozenset[str] = frozenset(
+        {
+            "dk_ttd_seek",
+            "dk_ttd_registers_at",
+            "dk_ttd_callstack_at",
+            "dk_ttd_page_at",
+            "dk_ttd_page_svg_at",
+        }
+    )
 
     out: dict[str, str] = {}
     for tool, route in ROUTE_MAP.items():
@@ -143,9 +152,7 @@ STRUCTURED_TOOLS: frozenset[str] = frozenset(
 TTD_MUTATING_TOOLS: frozenset[str] = frozenset(
     t for t, tier in TOOL_TIER.items() if tier == "ttd_mutating"
 )
-ADVANCED_TOOLS: frozenset[str] = frozenset(
-    t for t, tier in TOOL_TIER.items() if tier == "advanced"
-)
+ADVANCED_TOOLS: frozenset[str] = frozenset(t for t, tier in TOOL_TIER.items() if tier == "advanced")
 
 
 # Public API --------------------------------------------------------------

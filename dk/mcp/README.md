@@ -27,9 +27,12 @@ to mark a parameter as required. Adding a new tool is a single line:
 
 ```python
 TOOL_REGISTRY.append(
-    ("dk_my_new_tool", "my_method",
-     "What this tool does.",
-     [_p("address", str, _REQUIRED), _p("limit", int, 100)]),
+    (
+        "dk_my_new_tool",
+        "my_method",
+        "What this tool does.",
+        [_p("address", str, _REQUIRED), _p("limit", int, 100)],
+    ),
 )
 ```
 
@@ -144,7 +147,7 @@ Use `_a()` (instead of `_p()`) when defining a TOOL_REGISTRY parameter that
 carries a target address:
 
 ```python
-_a("address", str, _REQUIRED),   # marks param for arch validation
+(_a("address", str, _REQUIRED),)  # marks param for arch validation
 ```
 
 The auto-generated wrapper injects `validate_arch_address("address", address)`

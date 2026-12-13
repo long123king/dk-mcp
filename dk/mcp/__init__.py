@@ -11,6 +11,7 @@ Public surface:
 - :mod:`dk.mcp.schemas`        — re-exports
 - :data:`__version__`          — wrapper version (also in ``pyproject.toml``)
 """
+
 from __future__ import annotations
 
 try:

@@ -4,16 +4,17 @@ and the safe_call wrapper properly converts DKBackendError into an error envelop
 This uses the in-test _StubFastMCP injected by conftest.py, so it doesn't
 require the real mcp SDK to be installed.
 """
+
 from __future__ import annotations
 
 import pytest
 
 import dk.mcp.server as server_module
 from dk.mcp.routes import (
+    KERNEL_ONLY_TOOLS,
     ROUTE_MAP,
     TOOL_MODE_REQUIREMENT,
     TTD_ONLY_TOOLS,
-    KERNEL_ONLY_TOOLS,
     USER_ONLY_TOOLS,
 )
 
@@ -68,16 +69,12 @@ class TestFastMCPStub:
             "dk-tools-advanced",
             "dk-tools-by-tier",
         ):
-            assert name in server_module.mcp.resources, (
-                f"missing tier resource: {name}"
-            )
+            assert name in server_module.mcp.resources, f"missing tier resource: {name}"
 
     def test_tier_prompts_registered(self):
         """The two tier-guidance prompts must all be present."""
         for name in ("prefer-structured-tools", "triage-readonly-vs-side-effect"):
-            assert name in server_module.mcp.prompts, (
-                f"missing tier prompt: {name}"
-            )
+            assert name in server_module.mcp.prompts, f"missing tier prompt: {name}"
 
 
 class TestToolCoverage:
@@ -99,9 +96,7 @@ class TestToolNameConvention:
 
     def test_all_tools_start_with_dk_prefix(self):
         for name in server_module.mcp.tools:
-            assert name.startswith("dk_"), (
-                f"tool {name} does not start with 'dk_'"
-            )
+            assert name.startswith("dk_"), f"tool {name} does not start with 'dk_'"
 
     def test_no_underscored_empty(self):
         for name in server_module.mcp.tools:
@@ -130,6 +125,7 @@ class TestModeTagDistribution:
 
     def test_mode_tags_distribute_correctly(self):
         from collections import Counter
+
         dist = Counter(TOOL_MODE_REQUIREMENT.values())
         # Soft assertions — just sanity-check the proportions
         assert dist["ok"] > 0
@@ -153,16 +149,19 @@ class TestModeTagDistribution:
 class TestTierDistribution:
     def test_each_tier_has_at_least_one_tool(self):
         from dk.mcp.tiers import tools_by_tier
+
         out = tools_by_tier()
         for tier, tools in out.items():
             assert tools, f"tier {tier!r} has no tools"
 
     def test_dk_execute_command_is_advanced(self):
         from dk.mcp.tiers import get_tool_tier
+
         assert get_tool_tier("dk_execute_command") == "advanced"
 
     def test_dk_ttd_seek_is_ttd_mutating(self):
         from dk.mcp.tiers import get_tool_tier
+
         assert get_tool_tier("dk_ttd_seek") == "ttd_mutating"
 
     @pytest.mark.parametrize(
@@ -176,6 +175,7 @@ class TestTierDistribution:
     )
     def test_render_and_model_tools_are_structured(self, tool):
         from dk.mcp.tiers import annotations_for, get_tool_tier
+
         assert tool in server_module.mcp.tools
         assert get_tool_tier(tool) == "structured"
         # Page rendering and the model browser work in any session.
@@ -185,7 +185,9 @@ class TestTierDistribution:
 
     def test_tier_resources_return_valid_json(self):
         import json
-        from dk.mcp.tiers import STRUCTURED_TOOLS, ADVANCED_TOOLS, TTD_MUTATING_TOOLS
+
+        from dk.mcp.tiers import ADVANCED_TOOLS, STRUCTURED_TOOLS, TTD_MUTATING_TOOLS
+
         # Each resource handler should return a JSON document.
         for name, fn in server_module.mcp.resources.items():
             if name not in (

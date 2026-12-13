@@ -5,14 +5,14 @@ data-driven TOOL_REGISTRY.
 This file tests behavior the metaprogrammed server.py introduced, on top of
 the existing tools/registration tests in test_server.py.
 """
+
 from __future__ import annotations
 
 import pytest
 
 import dk.mcp.server as server_module
 from dk.mcp.routes import ROUTE_MAP
-from dk.mcp.server import safe_call, _env_int, _env_float, _REQUIRED
-
+from dk.mcp.server import _REQUIRED, _env_float, _env_int, safe_call
 
 # ---------------------------------------------------------------------------
 # Env-var helpers
@@ -23,10 +23,12 @@ class TestEnvFloat:
     def setup_method(self):
         # Save and clear any pre-existing value
         import os
+
         self._saved = os.environ.pop("TEST_DK_FLOAT", None)
 
     def teardown_method(self):
         import os
+
         os.environ.pop("TEST_DK_FLOAT", None)
         if self._saved is not None:
             os.environ["TEST_DK_FLOAT"] = self._saved
@@ -36,11 +38,13 @@ class TestEnvFloat:
 
     def test_valid_value(self):
         import os
+
         os.environ["TEST_DK_FLOAT"] = "2.5"
         assert _env_float("TEST_DK_FLOAT", 1.0) == 2.5
 
     def test_invalid_value_raises(self):
         import os
+
         os.environ["TEST_DK_FLOAT"] = "not-a-number"
         with pytest.raises(ValueError) as exc_info:
             _env_float("TEST_DK_FLOAT", 1.0)
@@ -51,10 +55,12 @@ class TestEnvFloat:
 class TestEnvInt:
     def setup_method(self):
         import os
+
         self._saved = os.environ.pop("TEST_DK_INT", None)
 
     def teardown_method(self):
         import os
+
         os.environ.pop("TEST_DK_INT", None)
         if self._saved is not None:
             os.environ["TEST_DK_INT"] = self._saved
@@ -64,11 +70,13 @@ class TestEnvInt:
 
     def test_valid_value(self):
         import os
+
         os.environ["TEST_DK_INT"] = "7"
         assert _env_int("TEST_DK_INT", 0) == 7
 
     def test_invalid_value_raises(self):
         import os
+
         os.environ["TEST_DK_INT"] = "3.14"
         with pytest.raises(ValueError) as exc_info:
             _env_int("TEST_DK_INT", 0)
@@ -137,7 +145,8 @@ class TestToolRegistry:
 
     def test_every_client_method_exists(self):
         from dk.mcp.dk_http_client import DKHttpClient
-        for _name, method, _desc, _params in server_module.TOOL_REGISTRY:
+
+        for name, method, _desc, _params in server_module.TOOL_REGISTRY:
             assert hasattr(DKHttpClient, method), (
                 f"TOOL_REGISTRY tool {name!r} references missing method {method!r}"
             )
@@ -158,7 +167,7 @@ class TestToolRegistry:
         # The sentinel must be distinct from common defaults
         assert _REQUIRED is not None
         assert _REQUIRED is not False
-        assert _REQUIRED is not 0
+        assert _REQUIRED != 0
         assert _REQUIRED != ""
 
 
@@ -180,6 +189,7 @@ class TestGeneratedToolFunctions:
         # (it will try to call the real client which may fail, but we only
         # care about the signature)
         import inspect
+
         sig = inspect.signature(fn)
         assert "name" in sig.parameters
         assert sig.parameters["name"].default is None
@@ -191,6 +201,7 @@ class TestGeneratedToolFunctions:
             [("address", str, _REQUIRED, False)],
         )
         import inspect
+
         sig = inspect.signature(fn)
         assert "address" in sig.parameters
         assert sig.parameters["address"].default is inspect.Parameter.empty
@@ -208,6 +219,7 @@ class TestGeneratedToolFunctions:
             ],
         )
         import inspect
+
         sig = inspect.signature(fn)
         assert sig.parameters["rewind"].default is False
         assert sig.parameters["rewind"].annotation is bool
@@ -218,6 +230,7 @@ class TestGeneratedToolFunctions:
         """Tools like dk_server_status take no args."""
         fn = server_module._build_tool_function("server_status", [])
         import inspect
+
         sig = inspect.signature(fn)
         # All four major positionals should not appear
         assert list(sig.parameters) == []
@@ -241,9 +254,7 @@ class TestToolErrorEnvelopes:
         from dk.mcp.dk_http_client import DKBackendError
 
         def _raise():
-            raise DKBackendError(
-                "DK_TEST_500", "internal", endpoint="/x", status=500
-            )
+            raise DKBackendError("DK_TEST_500", "internal", endpoint="/x", status=500)
 
         result = safe_call(_raise)
         assert result["ok"] is False

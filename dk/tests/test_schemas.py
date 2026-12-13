@@ -7,6 +7,7 @@ Covers:
   * compute_advertised_tools() for every mode combination
   * SuccessEnvelope / ErrorEnvelope shape
 """
+
 from __future__ import annotations
 
 import pytest
@@ -19,122 +20,113 @@ from dk.mcp.envelope import (
     normalize_success,
 )
 from dk.mcp.models import (
+    ArgsArgs,
+    BigPoolArgs,
+    CallArgs,
+    CarveStrsArgs,
+    CarveUStrsArgs,
+    CCallArgs,
+    CurContextArgs,
+    # Phase B
+    DbgDataArgs,
+    DumpProcessArgs,
+    DumpTtdEventsArgs,
+    DumpTtdEventsToCsvArgs,
+    ExecuteCommandArgs,
+    ExMemArgs,
+    FlinkArgs,
+    FreePoolArgs,
+    FunctionCallsArgs,
+    GetCallstackArgs,
     # v1 core
     GetRegistersArgs,
-    GetCallstackArgs,
-    ExecuteCommandArgs,
+    GObjArgs,
+    HandleTableArgs,
+    HeapBysizeArgs,
+    HeapOversizeArgs,
+    HeapSsumArgs,
+    # Phase A
+    HelpArgs,
+    HoleArgs,
+    KAllArgs,
+    KHandlesArgs,
+    LdTtdArgs,
+    LdTtdByRangeArgs,
     # second wave
-    LifetimeEventsArgs,
-    MemoryLayoutArgs,
-    StringsArgs,
-    PeArgs,
+    LinkArgs,
+    ListProcessesArgs,
+    LoadDmlArgs,
+    LsHandlesArgs,
+    LsModelArgs,
+    LsModulesArgs,
+    LsProcessesArgs,
+    LsSessionsArgs,
+    LsThreadsArgs,
+    MobjArgs,
+    MobjAtArgs,
+    ModelArgs,
+    ModulesArgs,
+    ObjArgs,
+    ObjDirArgs,
+    Page2SvgArgs,
     PageArgs,
     PageRenderArgs,
     PageRenderCodeArgs,
     PageRenderDataArgs,
-    PageSvgArgs,
-    FunctionCallsArgs,
-    ModelArgs,
-    # TTD
-    TtdRegistersAtArgs,
-    TtdCallstackAtArgs,
-    TtdPageAtArgs,
-    TtdPageSvgAtArgs,
-    TtdSeekArgs,
-    # Phase A
-    HelpArgs,
-    ListProcessesArgs,
-    DumpProcessArgs,
-    PageTableArgs,
-    ReadMemoryTypedArgs,
-    UserRegistersArgs,
-    VadArgs,
-    BigPoolArgs,
-    HandleTableArgs,
-    KHandlesArgs,
-    # Phase B
-    DbgDataArgs,
-    SidArgs,
-    TokenArgs,
-    PsFlagsArgs,
-    ObjArgs,
-    GObjArgs,
-    ObjDirArgs,
-    TypesArgs,
-    ModulesArgs,
-    LoadDmlArgs,
-    ThreadsArgs,
-    SizeArgs,
-    VaRegionsArgs,
+    Pages2SvgArgs,
     PagesArgs,
-    HoleArgs,
+    PageTableArgs,
+    PeArgs,
+    PeGuidArgs,
+    PeHdrArgs,
+    PkAllArgs,
     PoolHdrArgs,
+    PoolMetricsArgs,
     PoolRangeArgs,
     PoolTrackArgs,
-    PoolMetricsArgs,
-    FreePoolArgs,
-    ExMemArgs,
-    CarveStrsArgs,
-    CarveUStrsArgs,
-    Page2SvgArgs,
-    Pages2SvgArgs,
-    SessionsArgs,
-    SessionPoolArgs,
-    ArgsArgs,
-    LinkArgs,
-    FlinkArgs,
-    KAllArgs,
-    PkAllArgs,
-    PeGuidArgs,
-    LsModelArgs,
-    LsSessionsArgs,
-    LsProcessesArgs,
-    LsThreadsArgs,
-    LsModulesArgs,
-    LsHandlesArgs,
+    PsFlagsArgs,
     PsTtdArgs,
+    ReadMemoryTypedArgs,
+    SessionPoolArgs,
+    SessionsArgs,
     SessionTtdArgs,
+    SidArgs,
+    SizeArgs,
+    StringsArgs,
+    ThreadsArgs,
+    TokenArgs,
     TtdCallsArgs,
-    TtdVisInfoArgs,
+    TtdCallstackAtArgs,
     TtdMemAccessArgs,
     TtdMemUseArgs,
-    CurContextArgs,
-    MobjArgs,
-    MobjAtArgs,
-    CallArgs,
-    CCallArgs,
-    LdTtdArgs,
-    LdTtdByRangeArgs,
-    DumpTtdEventsArgs,
-    DumpTtdEventsToCsvArgs,
-    USearchAStrArgs,
-    USearchUStrArgs,
-    USearchBytesArgs,
-    USearchAddrMaskArgs,
-    USearchAddrArgs,
-    UAddrRefDispArgs,
-    UAddrRefByArgs,
-    UAddrRefTreeArgs,
-    UAddrAnalyzeArgs,
+    TtdPageAtArgs,
+    TtdRegistersAtArgs,
+    TtdSeekArgs,
+    TtdVisInfoArgs,
+    TypesArgs,
     UAddrAnalyze2Args,
+    UAddrAnalyzeArgs,
     UAddrAnalyzeSvgArgs,
-    UStacksArgs,
+    UAddrRefByArgs,
+    UAddrRefDispArgs,
+    UAddrRefTreeArgs,
     UnloadedPeArgs,
-    HeapSsumArgs,
-    HeapBysizeArgs,
-    HeapOversizeArgs,
-    PeHdrArgs,
+    USearchAddrArgs,
+    USearchAddrMaskArgs,
+    USearchAStrArgs,
+    USearchBytesArgs,
+    USearchUStrArgs,
+    UserRegistersArgs,
+    UStacksArgs,
+    VadArgs,
+    VaRegionsArgs,
 )
 from dk.mcp.routes import (
-    KERNEL_ONLY_TOOLS,
     ROUTE_MAP,
     ROUTE_MODE,
     TOOL_MODE_REQUIREMENT,
-    TTD_ONLY_TOOLS,
-    USER_ONLY_TOOLS,
     compute_advertised_tools,
 )
-
 
 # ---------------------------------------------------------------------------
 # Route map consistency
@@ -152,9 +144,7 @@ class TestRouteMaps:
     def test_route_mode_covers_every_route_in_route_map(self):
         """Every route used in ROUTE_MAP must have a ROUTE_MODE entry."""
         for tool, route in ROUTE_MAP.items():
-            assert route in ROUTE_MODE, (
-                f"ROUTE_MODE is missing {route} (used by {tool})"
-            )
+            assert route in ROUTE_MODE, f"ROUTE_MODE is missing {route} (used by {tool})"
 
     def test_tool_mode_requirement_includes_every_tool(self):
         assert set(TOOL_MODE_REQUIREMENT) == set(ROUTE_MAP), (
@@ -180,9 +170,9 @@ class TestRouteMaps:
         """Page rendering and the model browser work in any session."""
         assert route in ROUTE_MAP.values()
         assert ROUTE_MODE[route] == "ok"
-        assert TOOL_MODE_REQUIREMENT[
-            next(tool for tool, r in ROUTE_MAP.items() if r == route)
-        ] == "ok"
+        assert (
+            TOOL_MODE_REQUIREMENT[next(tool for tool, r in ROUTE_MAP.items() if r == route)] == "ok"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -192,9 +182,7 @@ class TestRouteMaps:
 
 class TestComputeAdvertisedTools:
     def test_live_non_ttd_usermode(self):
-        tools = compute_advertised_tools(
-            is_ttd=False, is_usermode=True, is_kernelmode=False
-        )
+        tools = compute_advertised_tools(is_ttd=False, is_usermode=True, is_kernelmode=False)
         # All ok + usermode tools, no ttd/kernelmode
         assert "dk_server_status" in tools
         assert "dk_environment" in tools
@@ -205,9 +193,7 @@ class TestComputeAdvertisedTools:
         assert "dk_function_calls" not in tools  # ttd
 
     def test_ttd_usermode(self):
-        tools = compute_advertised_tools(
-            is_ttd=True, is_usermode=True, is_kernelmode=False
-        )
+        tools = compute_advertised_tools(is_ttd=True, is_usermode=True, is_kernelmode=False)
         assert "dk_ttd_seek" in tools
         assert "dk_ttd_registers_at" in tools
         assert "dk_function_calls" in tools  # ttd
@@ -215,9 +201,7 @@ class TestComputeAdvertisedTools:
         assert "dk_list_processes" not in tools  # kernelmode
 
     def test_kernelmode(self):
-        tools = compute_advertised_tools(
-            is_ttd=False, is_usermode=False, is_kernelmode=True
-        )
+        tools = compute_advertised_tools(is_ttd=False, is_usermode=False, is_kernelmode=True)
         assert "dk_list_processes" in tools
         assert "dk_vad" in tools
         assert "dk_big_pool" in tools
@@ -225,25 +209,17 @@ class TestComputeAdvertisedTools:
         assert "dk_user_registers" not in tools  # usermode
 
     def test_all_off_yields_ok_only(self):
-        tools = compute_advertised_tools(
-            is_ttd=False, is_usermode=False, is_kernelmode=False
-        )
+        tools = compute_advertised_tools(is_ttd=False, is_usermode=False, is_kernelmode=False)
         # Only "ok" tools
         for t in tools:
-            assert TOOL_MODE_REQUIREMENT[t] == "ok", (
-                f"{t} leaked into the all-off advertised set"
-            )
+            assert TOOL_MODE_REQUIREMENT[t] == "ok", f"{t} leaked into the all-off advertised set"
 
     def test_no_tool_appears_twice(self):
-        tools = compute_advertised_tools(
-            is_ttd=True, is_usermode=True, is_kernelmode=True
-        )
+        tools = compute_advertised_tools(is_ttd=True, is_usermode=True, is_kernelmode=True)
         assert len(tools) == len(set(tools))
 
     def test_full_session_advertises_every_tool(self):
-        tools = compute_advertised_tools(
-            is_ttd=True, is_usermode=True, is_kernelmode=True
-        )
+        tools = compute_advertised_tools(is_ttd=True, is_usermode=True, is_kernelmode=True)
         assert set(tools) == set(ROUTE_MAP)
 
 
@@ -281,9 +257,7 @@ class TestTtdArgs:
         assert p["major"] == "10"
 
     def test_page_at_with_address(self):
-        args = TtdPageAtArgs(
-            address="0x7ff6abcd0000", major=5, minor=0, thread_id="0x1"
-        )
+        args = TtdPageAtArgs(address="0x7ff6abcd0000", major=5, minor=0, thread_id="0x1")
         p = args.to_query_params()
         assert p["address"] == "0x7ff6abcd0000"
         assert p["major"] == "5"
@@ -312,17 +286,13 @@ class TestTtdArgs:
 
 class TestV1Args:
     def test_registers_args(self):
-        assert GetRegistersArgs(thread_id="0x1").to_query_params() == {
-            "thread_id": "0x1"
-        }
+        assert GetRegistersArgs(thread_id="0x1").to_query_params() == {"thread_id": "0x1"}
 
     def test_registers_args_no_thread(self):
         assert GetRegistersArgs().to_query_params() == {}
 
     def test_callstack_args(self):
-        assert GetCallstackArgs(thread_id="0xff").to_query_params() == {
-            "thread_id": "0xff"
-        }
+        assert GetCallstackArgs(thread_id="0xff").to_query_params() == {"thread_id": "0xff"}
 
     def test_execute_command_args(self):
         assert ExecuteCommandArgs(command="k").to_query_params() == {"command": "k"}
@@ -446,9 +416,7 @@ class TestPhaseAArgs:
         assert BigPoolArgs().to_windbg_command() == "!dk bigpool"
 
     def test_handle_table(self):
-        assert HandleTableArgs(address="0xb").to_windbg_command() == (
-            "!dk handle_table 0xb"
-        )
+        assert HandleTableArgs(address="0xb").to_windbg_command() == ("!dk handle_table 0xb")
 
     def test_khandles(self):
         assert KHandlesArgs().to_windbg_command() == "!dk khandles"
@@ -492,9 +460,7 @@ class TestPhaseBArgs:
         assert ModulesArgs(scope="kernel").to_windbg_command() == "!dk lmk"
 
     def test_load_dml(self):
-        assert LoadDmlArgs(path="C:/x.dml").to_windbg_command() == (
-            "!dk load_dml C:/x.dml"
-        )
+        assert LoadDmlArgs(path="C:/x.dml").to_windbg_command() == ("!dk load_dml C:/x.dml")
 
     def test_threads(self):
         assert ThreadsArgs().to_windbg_command() == "!dk threads"
@@ -506,9 +472,7 @@ class TestPhaseBArgs:
         assert VaRegionsArgs().to_windbg_command() == "!dk va_regions"
 
     def test_pages(self):
-        assert PagesArgs(address="0x10000").to_windbg_command() == (
-            "!dk pages 0x10000"
-        )
+        assert PagesArgs(address="0x10000").to_windbg_command() == ("!dk pages 0x10000")
 
     def test_hole(self):
         assert HoleArgs(address="0x1").to_windbg_command() == "!dk hole 0x1"
@@ -526,9 +490,7 @@ class TestPhaseBArgs:
         assert PoolMetricsArgs().to_windbg_command() == "!dk poolmetrics"
 
     def test_free_pool(self):
-        assert FreePoolArgs(size_hex="0x100").to_windbg_command() == (
-            "!dk free_pool 0x100"
-        )
+        assert FreePoolArgs(size_hex="0x100").to_windbg_command() == ("!dk free_pool 0x100")
 
     def test_ex_mem(self):
         assert ExMemArgs(address="0x1").to_windbg_command() == "!dk ex_mem 0x1"
@@ -549,9 +511,10 @@ class TestPhaseBArgs:
         )
 
     def test_pages_2_svg(self):
-        assert Pages2SvgArgs(
-            address="0x1", count=4, filename="out.svg"
-        ).to_windbg_command() == "!dk pages_2_svg 0x1 4 out.svg"
+        assert (
+            Pages2SvgArgs(address="0x1", count=4, filename="out.svg").to_windbg_command()
+            == "!dk pages_2_svg 0x1 4 out.svg"
+        )
 
     def test_sessions(self):
         assert SessionsArgs().to_windbg_command() == "!dk sessions"
@@ -584,17 +547,13 @@ class TestPhaseBArgs:
         assert LsModelArgs().to_windbg_command() == "!dk ls_model"
 
     def test_ls_model_with_root(self):
-        assert LsModelArgs(root="Sessions").to_windbg_command() == (
-            "!dk ls_model Sessions"
-        )
+        assert LsModelArgs(root="Sessions").to_windbg_command() == ("!dk ls_model Sessions")
 
     def test_ls_sessions(self):
         assert LsSessionsArgs().to_windbg_command() == "!dk ls_sessions"
 
     def test_ls_processes(self):
-        assert LsProcessesArgs(session_id="0:0").to_windbg_command() == (
-            "!dk ls_processes 0:0"
-        )
+        assert LsProcessesArgs(session_id="0:0").to_windbg_command() == ("!dk ls_processes 0:0")
 
     def test_ls_threads(self):
         assert LsThreadsArgs(session_id="0:0", process_id="0x1").to_windbg_command() == (
@@ -643,9 +602,7 @@ class TestPhaseBArgs:
         assert MobjArgs(path="Sessions").to_windbg_command() == "!dk mobj Sessions"
 
     def test_mobj_at(self):
-        assert MobjAtArgs(path="Sessions", idx=2).to_windbg_command() == (
-            "!dk mobj_at Sessions 2"
-        )
+        assert MobjAtArgs(path="Sessions", idx=2).to_windbg_command() == ("!dk mobj_at Sessions 2")
 
     def test_call(self):
         assert CallArgs(path="Sessions.Settings").to_windbg_command() == (
@@ -653,9 +610,7 @@ class TestPhaseBArgs:
         )
 
     def test_ccall(self):
-        assert CCallArgs(path="X", context="Y").to_windbg_command() == (
-            "!dk ccall X Y"
-        )
+        assert CCallArgs(path="X", context="Y").to_windbg_command() == ("!dk ccall X Y")
 
     def test_ldttd(self):
         assert LdTtdArgs().to_windbg_command() == "!dk ldttd"
@@ -674,14 +629,10 @@ class TestPhaseBArgs:
         )
 
     def test_usearch_astr(self):
-        assert USearchAStrArgs(text="hello").to_windbg_command() == (
-            "!dk usearch_astr hello"
-        )
+        assert USearchAStrArgs(text="hello").to_windbg_command() == ("!dk usearch_astr hello")
 
     def test_usearch_ustr(self):
-        assert USearchUStrArgs(text="world").to_windbg_command() == (
-            "!dk usearch_ustr world"
-        )
+        assert USearchUStrArgs(text="world").to_windbg_command() == ("!dk usearch_ustr world")
 
     def test_usearch_bytes(self):
         assert USearchBytesArgs(bytes_hex="90 90 90").to_windbg_command() == (
@@ -689,39 +640,28 @@ class TestPhaseBArgs:
         )
 
     def test_usearch_addr_mask(self):
-        assert USearchAddrMaskArgs(
-            bytes_hex="DE AD", mask_hex="FF 00"
-        ).to_windbg_command() == "!dk usearch_addr_mask DE AD FF 00"
+        assert (
+            USearchAddrMaskArgs(bytes_hex="DE AD", mask_hex="FF 00").to_windbg_command()
+            == "!dk usearch_addr_mask DE AD FF 00"
+        )
 
     def test_usearch_addr(self):
-        assert USearchAddrArgs(address="0x1").to_windbg_command() == (
-            "!dk usearch_addr 0x1"
-        )
+        assert USearchAddrArgs(address="0x1").to_windbg_command() == ("!dk usearch_addr 0x1")
 
     def test_uaddr_ref_disp(self):
-        assert UAddrRefDispArgs(address="0x1").to_windbg_command() == (
-            "!dk uaddr_ref_disp 0x1"
-        )
+        assert UAddrRefDispArgs(address="0x1").to_windbg_command() == ("!dk uaddr_ref_disp 0x1")
 
     def test_uaddr_ref_by(self):
-        assert UAddrRefByArgs(address="0x1").to_windbg_command() == (
-            "!dk uaddr_ref_by 0x1"
-        )
+        assert UAddrRefByArgs(address="0x1").to_windbg_command() == ("!dk uaddr_ref_by 0x1")
 
     def test_uaddr_ref_tree(self):
-        assert UAddrRefTreeArgs(address="0x1").to_windbg_command() == (
-            "!dk uaddr_ref_tree 0x1"
-        )
+        assert UAddrRefTreeArgs(address="0x1").to_windbg_command() == ("!dk uaddr_ref_tree 0x1")
 
     def test_uaddr_analyze(self):
-        assert UAddrAnalyzeArgs(address="0x1").to_windbg_command() == (
-            "!dk uaddr_analyze 0x1"
-        )
+        assert UAddrAnalyzeArgs(address="0x1").to_windbg_command() == ("!dk uaddr_analyze 0x1")
 
     def test_uaddr_analyze2(self):
-        assert UAddrAnalyze2Args(address="0x1").to_windbg_command() == (
-            "!dk uaddr_analyze2 0x1"
-        )
+        assert UAddrAnalyze2Args(address="0x1").to_windbg_command() == ("!dk uaddr_analyze2 0x1")
 
     def test_uaddr_analyze_svg(self):
         assert UAddrAnalyzeSvgArgs(address="0x1").to_windbg_command() == (
@@ -738,9 +678,7 @@ class TestPhaseBArgs:
         assert HeapSsumArgs().to_windbg_command() == "!dk heap_ssum"
 
     def test_heap_bysize(self):
-        assert HeapBysizeArgs(size_hex="0x80").to_windbg_command() == (
-            "!dk heap_bysize 0x80"
-        )
+        assert HeapBysizeArgs(size_hex="0x80").to_windbg_command() == ("!dk heap_bysize 0x80")
 
     def test_heap_oversize(self):
         assert HeapOversizeArgs(size_hex="0x1000").to_windbg_command() == (
