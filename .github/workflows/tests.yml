@@ -8,7 +8,7 @@ on:
 jobs:
   test:
     name: pytest (${{ matrix.python-version }})
-    runs-on: macos-14
+    runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
@@ -40,7 +40,7 @@ jobs:
 
   lint:
     name: Lint (ruff)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
