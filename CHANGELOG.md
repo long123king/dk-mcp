@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-13
+
 ### Added
 - Four new structured tools covering the remaining dk HTTP routes:
   `dk_page_render` (`/api/page/render`), `dk_page_render_code`
@@ -62,5 +64,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - macOS local-server shim (using `TTDReplay*.dll` shipped with WinDbg
   Preview) for end-to-end testing without Windows
 
-[Unreleased]: https://github.com/long123king/dk-mcp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/long123king/dk-mcp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/long123king/dk-mcp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/long123king/dk-mcp/releases/tag/v0.1.0

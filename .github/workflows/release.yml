@@ -28,6 +28,7 @@ jobs:
         run: python -m build
 
       - name: Publish to PyPI
+        if: ${{ vars.PYPI_PUBLISH == 'true' }}
         uses: pypa/gh-action-pypi-publish@release/v1
 
       - name: Create GitHub release
