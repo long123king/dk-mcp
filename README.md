@@ -8,6 +8,10 @@ A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that
 wraps the [`long123king/dk`](https://github.com/long123king/dk) WinDbg
 extension's embedded HTTP backend as a typed tool surface for AI agents.
 
+For a browser-based view of the same backend data, see
+[TimeLens](https://github.com/long123king/TimeLens), the PixiJS frontend for
+dk's TTD, memory, and PE data.
+
 The wrapper exposes 106 tools, 6 resources, and 4 prompts over stdio / SSE /
 streamable-HTTP, and classifies every tool into one of three tiers so clients
 can prefer structured routes over raw command passthrough.
