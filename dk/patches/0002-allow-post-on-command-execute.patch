@@ -1,0 +1,207 @@
+Subject: [PATCH] Allow POST with JSON body on /api/command/execute
+
+When the client sends POST /api/command/execute with a JSON body
+of shape {"command": "..."}, the handler now reads the body, parses
+it, and merges the keys into the parameter map (query-string params
+still take precedence for any field the client sends in both places).
+
+Falls through to existing GET behavior for all other routes and for
+POST requests without a Content-Type: application/json header.
+
+---
+diff --git a/dk_server.cpp b/dk_server.cpp
+--- a/dk_server.cpp
++++ b/dk_server.cpp
+@@ -38,6 +38,7 @@ using json = nlohmann::json;
+ namespace
+ {
+     struct ParsedRequestLine
+     {
+         std::string method;
+         std::string path;
+         std::string query;
++        std::string body;
+     };
+
+     uint64_t NowMs()
+@@ -54,24 +55,79 @@ namespace
+     ParsedRequestLine ParseRequestLine(const std::string& request)
+     {
+-        auto first_line_end = request.find("\r\n");
+-        auto first_line = first_line_end == std::string::npos ? request : request.substr(0, first_line_end);
++        ParsedRequestLine result{ "", "", "", "" };
++        auto first_line_end = request.find("\r\n");
++        auto first_line = first_line_end == std::string::npos ? request : request.substr(0, first_line_end);
+
+         std::stringstream ss(first_line);
+         std::string method;
+         std::string path;
+         std::string version;
+         ss >> method >> path >> version;
+
+-        if (method.empty() || path.empty())
+-            return { "", "", "" };
++        if (method.empty() || path.empty())
++            return result;
+
+         std::string query;
+         auto q_pos = path.find('?');
+         if (q_pos != std::string::npos)
+         {
+             query = path.substr(q_pos + 1);
+             path = path.substr(0, q_pos);
+         }
+
+-        return { method, path, query };
++        result.method = method;
++        result.path = path;
++        result.query = query;
++
++        // Parse headers and capture Content-Length
++        size_t header_end = request.find("\r\n\r\n");
++        if (header_end == std::string::npos)
++            return result;
++
++        std::string headers_block = request.substr(0, header_end);
++        size_t cl_pos = headers_block.find("Content-Length: ");
++        if (cl_pos == std::string::npos)
++            cl_pos = headers_block.find("content-length: ");
++        size_t body_length = 0;
++        if (cl_pos != std::string::npos)
++        {
++            size_t cl_end = headers_block.find("\r\n", cl_pos);
++            if (cl_end != std::string::npos)
++            {
++                try { body_length = static_cast<size_t>(std::stoul(headers_block.substr(cl_pos + 16, cl_end - (cl_pos + 16)))); }
++                catch (...) { body_length = 0; }
++            }
++        }
++        if (body_length == 0)
++            return result;
++
++        size_t body_offset = header_end + 4;
++        if (body_offset + body_length <= request.size())
++            result.body = request.substr(body_offset, body_length);
++        return result;
+     }
+
+@@ -78,6 +134,49 @@ namespace
++    // Merge a JSON body into a query-param map. Query-string values win on collision
++    // so the URL can override the body when both are present.
++    void MergeJsonBodyIntoParams(
++        const std::string& body,
++        std::map<std::string, std::string>& params)
++    {
++        if (body.empty())
++            return;
++        try
++        {
++            auto j = json::parse(body);
++            if (!j.is_object())
++                return;
++            for (auto it = j.begin(); it != j.end(); ++it)
++            {
++                if (params.find(it.key()) != params.end())
++                    continue;  // query string wins
++                if (it.value().is_string())
++                    params[it.key()] = it.value().get<std::string>();
++                else if (it.value().is_number_integer())
++                    params[it.key()] = std::to_string(it.value().get<int64_t>());
++                else if (it.value().is_number_unsigned())
++                    params[it.key()] = std::to_string(it.value().get<uint64_t>());
++                else if (it.value().is_number_float())
++                    params[it.key()] = std::to_string(it.value().get<double>());
++                else if (it.value().is_boolean())
++                    params[it.key()] = it.value().get<bool>() ? "true" : "false";
++            }
++        }
++        catch (...)
++        {
++            // Body was not valid JSON — silently ignore. The handler will
++            // observe empty params and respond with the usual error.
++        }
++    }
++
++    bool PathAllowsPost(const std::string& path)
++    {
++        // Whitelist of routes that may accept POST + JSON body.
++        return path == "/api/command/execute";
++    }
++
+     int HexDigitValue(char c)
+diff --git a/dk_server.cpp b/dk_server.cpp
+--- a/dk_server.cpp
++++ b/dk_server.cpp
+@@ -785,9 +836,21 @@ std::string CDkEmbeddedServer::BuildHttpResponse(const std::string& method,
+         const std::string& path, const std::string& query,
++        const std::string& body)
+ {
+-    if (method != "GET")
++    if (method == "POST")
++    {
++        if (!PathAllowsPost(path))
++            return BuildJsonResponseError(405, "METHOD_NOT_ALLOWED",
++                "POST is not supported on this route");
++        // Fall through with the JSON body merged into params below.
++    }
++    else if (method != "GET")
+     {
+         return BuildJsonResponseError(405, "METHOD_NOT_ALLOWED", "Only GET is supported in phase 2");
+     }
++
++    std::map<std::string, std::string> merged_params = ParseQueryParams(query);
++    if (method == "POST")
++        MergeJsonBodyIntoParams(body, merged_params);
++    std::string effective_query = query;
++    if (method == "POST")
++    {
++        // Re-serialize merged params back into a query string so existing
++        // handlers (which only know about ParseQueryParams) see both.
++        std::ostringstream rebuilt;
++        bool first = true;
++        for (const auto& [k, v] : merged_params)
++        {
++            if (!first) rebuilt << "&";
++            rebuilt << k << "=" << v;
++            first = false;
++        }
++        effective_query = rebuilt.str();
++    }
+
+     if (path == "/api/server/status")
+diff --git a/dk_server.cpp b/dk_server.cpp
+--- a/dk_server.cpp
++++ b/dk_server.cpp
+@@ -2670,7 +2733,7 @@ std::string CDkEmbeddedServer::HandlePageSvgRoute(const std::string& query)
+ std::string CDkEmbeddedServer::HandleCommandRoute(const std::string& query)
+ {
+     uint64_t request_id = ++m_request_counter;
+
+-    auto params = ParseQueryParams(query);
++    auto params = ParseQueryParams(query);  // body already merged in dispatcher
+     std::string command;
+
+     auto command_iter = params.find("command");
+diff --git a/dk_server.cpp b/dk_server.cpp
+--- a/dk_server.cpp
++++ b/dk_server.cpp
+@@ -695,12 +758,13 @@ void CDkEmbeddedServer::HandleClientSocket(uintptr_t client_socket_value)
+         auto parsed = ParseRequestLine(request);
+         const std::string& method = parsed.method;
+         const std::string& path = parsed.path;
+         const std::string& query = parsed.query;
++        const std::string& body = parsed.body;
+
+         // Log request details with timestamp
+         auto request_time = std::chrono::system_clock::now();
+         auto time_t_c = std::chrono::system_clock::to_time_t(request_time);
+         struct tm timeinfo;
+         localtime_s(&timeinfo, &time_t_c);
+         char timestamp_buf[32];
+         strftime(timestamp_buf, sizeof(timestamp_buf), "%Y-%m-%d %H:%M:%S", &timeinfo);
+
+         // Measure response generation time
+         uint64_t start_ms = NowMs();
+-        std::string response = BuildHttpResponse(method, path, query);
++        std::string response = BuildHttpResponse(method, path, query, body);
+         uint64_t duration_ms = NowMs() - start_ms;

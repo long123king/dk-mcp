@@ -1,0 +1,9 @@
+# Test dependencies (dev only)
+pytest>=8.0
+pytest-asyncio>=0.23
+respx>=0.21
+httpx>=0.27
+
+# Runtime deps (also listed in pyproject.toml but pinned here for
+# hermetic test environments)
+mcp>=0.9

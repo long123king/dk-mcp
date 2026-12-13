@@ -1,0 +1,50 @@
+name: Tier / tool surface change
+description: Add, remove, rename, or re-tier a dk_* MCP tool.
+labels: ["tools"]
+body:
+  - type: dropdown
+    id: change
+    attributes:
+      label: Kind of change
+      options:
+        - Add new tool
+        - Remove tool
+        - Rename tool
+        - Re-tier existing tool
+        - Change tool signature
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Tool name
+      description: "dk_xxx convention. For new tools, propose a name; for renames, give both old and new."
+    validations:
+      required: true
+  - type: input
+    id: route
+    attributes:
+      label: Backend route
+      description: "e.g. /api/registers or '!dk vad <addr>' for command wrappers."
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Tier
+    options:
+      - structured
+      - ttd_mutating
+      - advanced
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Rationale
+      description: Why this change? Which workflow does it enable or break?
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Test plan
+      description: Which tests will you add or update? (test_schemas, test_http_client, test_tiers, etc.)
+    validations:
+      required: true

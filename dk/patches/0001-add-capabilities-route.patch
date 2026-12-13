@@ -1,0 +1,150 @@
+Subject: [PATCH] Add /api/capabilities route returning mode-aware route map
+
+Adds a single GET /api/capabilities endpoint that exposes:
+- server identity, host, port, uptime
+- session mode (isTTD, isUsermode, isKernelmode)
+- per-mode capability flags
+- a route → mode-tag map (ok | ttd | usermode | kernelmode)
+
+The Python MCP wrapper reads this on startup to advertise only
+the tools the current dk session can actually serve.
+
+---
+diff --git a/dk_server.h b/dk_server.h
+--- a/dk_server.h
++++ b/dk_server.h
+@@ -42,6 +42,7 @@ private:
+     std::string HandleServerStatusRoute();
+     std::string HandleServerStopRoute();
++    std::string HandleCapabilitiesRoute();
+     std::string HandleTraceInfoRoute();
+     std::string HandleModulesRoute();
+     std::string HandleThreadsRoute();
+diff --git a/dk_server.cpp b/dk_server.cpp
+--- a/dk_server.cpp
++++ b/dk_server.cpp
+@@ -796,6 +796,9 @@
+     if (path == "/api/server/stop")
+         return BuildJsonResponseOk(HandleServerStopRoute());
+
++    if (path == "/api/capabilities")
++        return BuildJsonResponseOk(HandleCapabilitiesRoute());
++
+     if (path == "/api/ttd/trace-info")
+         return BuildJsonResponseOk(HandleTraceInfoRoute());
+@@ -845,10 +848,11 @@
+     {
+         json root = {
+             {"schemaVersion", "1.0"},
+             {"name", "dk embedded server"},
+-            {"phase", 2},
+-            {"routes", json::array({"/api/server/status", "/api/server/stop", "/api/ttd/trace-info", "/api/ttd/modules", "/api/ttd/threads", "/api/ttd/events/lifetime", "/api/registers", "/api/callstack", "/api/page", "/api/page/svg", "/api/function-calls", "/api/command/execute", "/api/model", "/api/pe", "/api/strings", "/api/memory/layout", "/api/environment"})}
++            {"phase", 2},
++            {"routes", json::array({"/api/server/status", "/api/server/stop", "/api/capabilities", "/api/ttd/trace-info", "/api/ttd/modules", "/api/ttd/threads", "/api/ttd/events/lifetime", "/api/registers", "/api/callstack", "/api/page", "/api/page/svg", "/api/function-calls", "/api/command/execute", "/api/model", "/api/pe", "/api/strings", "/api/memory/layout", "/api/environment"})}
+         };
+         return BuildJsonResponseOk(root.dump());
+     }
+@@ -935,6 +939,86 @@
+     return root.dump();
+ }
+
++std::string CDkEmbeddedServer::HandleCapabilitiesRoute()
++{
++    uint64_t request_id = ++m_request_counter;
++    bool is_ttd = DK_MODEL_ACCESS->isTTD();
++    bool is_user = DK_MODEL_ACCESS->isUsermode();
++    bool is_kern = DK_MODEL_ACCESS->isKernelmode();
++
++    // Mode tags drive which tools the MCP wrapper advertises.
++    //   "ok"         — always available when a debug target is loaded
++    //   "ttd"        — requires isTTD() == true
++    //   "usermode"   — requires isUsermode() == true
++    //   "kernelmode" — requires isKernelmode() == true
++    std::map<std::string, std::string> route_modes = {
++        {"/api/server/status",       "ok"},
++        {"/api/server/stop",         "ok"},
++        {"/api/capabilities",        "ok"},
++        {"/api/environment",         "ok"},
++        {"/api/registers",           "ok"},
++        {"/api/callstack",           "ok"},
++        {"/api/ttd/threads",         "ttd"},
++        {"/api/ttd/modules",         "ok"},
++        {"/api/ttd/trace-info",      "ok"},
++        {"/api/ttd/events/lifetime", "ttd"},
++        {"/api/command/execute",     "ok"},
++        {"/api/memory/layout",       "ok"},
++        {"/api/strings",             "usermode"},
++        {"/api/pe",                  "ok"},
++        {"/api/page",                "ok"},
++        {"/api/page/svg",            "ok"},
++        {"/api/function-calls",      "ttd"},
++    };
++
++    auto IsRouteEnabled = [&](const std::string& tag) -> bool {
++        if (tag == "ok")        return true;
++        if (tag == "ttd")       return is_ttd;
++        if (tag == "usermode")  return is_user;
++        if (tag == "kernelmode") return is_kern;
++        return false;
++    };
++
++    json routes = json::object();
++    for (const auto& [route, tag] : route_modes)
++        routes[route] = IsRouteEnabled(tag) ? tag : "disabled:" + tag;
++
++    json ttd_ops = json::array();
++    if (is_ttd) {
++        ttd_ops.push_back("seek");
++        ttd_ops.push_back("callSearch");
++        ttd_ops.push_back("memoryQuery");
++        ttd_ops.push_back("threadEnumerate");
++        ttd_ops.push_back("lifetimeEvents");
++    }
++
++    json usermode_ops = json::array();
++    if (is_user) {
++        usermode_ops.push_back("strings");
++        usermode_ops.push_back("peHeaders");
++        usermode_ops.push_back("environment");
++    }
++
++    json root = {
++        {"schemaVersion", "1.0"},
++        {"requestId", std::to_string(request_id)},
++        {"server", {
++            {"name", "dk embedded server"},
++            {"phase", 2},
++            {"version", "1.0"},
++            {"host", GetBindHost()},
++            {"port", GetBindPort()},
++            {"uptimeMs", GetUptimeMs()}
++        }},
++        {"session", {
++            {"isUsermode", is_user},
++            {"isKernelmode", is_kern},
++            {"isTTD", is_ttd},
++            {"dumpFile", DK_GET_DUMP_FILENAME()}
++        }},
++        {"capabilities", {
++            {"ttd", {
++                {"available", is_ttd},
++                {"operations", ttd_ops}
++            }},
++            {"usermode", {
++                {"available", is_user},
++                {"operations", usermode_ops}
++            }},
++            {"kernelmode", {
++                {"available", is_kern},
++                {"operations", is_kern ? json::array({"memoryLayout"}) : json::array()}
++            }}
++        }},
++        {"routes", routes}
++    };
++
++    return root.dump();
++}
++
+ std::string CDkEmbeddedServer::HandleTraceInfoRoute()
+ {
+     uint64_t request_id = ++m_request_counter;

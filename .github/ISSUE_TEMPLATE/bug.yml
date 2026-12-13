@@ -1,0 +1,60 @@
+name: Bug report
+description: Report incorrect behavior or a regression in the dk MCP wrapper.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A short, factual description of the bug. Avoid pasting logs here.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Minimal reproduction: which tool, which arguments, which transport (stdio / SSE / streamable-HTTP).
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Wrapper version
+      description: "Run `pip show dk-mcp` or `cat dk/mcp/_version.py`."
+    validations:
+      required: true
+  - type: input
+    id: dk-version
+    attributes:
+      label: dk backend version
+      description: "Returned by `dk_server_status`. Paste the `server` block."
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options:
+        - stdio
+        - sse
+        - streamable-http
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Paste the relevant `[dk_serve]` lines from the dk backend, or any stack trace from the wrapper.
+      render: shell
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python version, MCP client (Claude Desktop / Cursor / Codex / other), Python wrapper version.

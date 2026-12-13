@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a new tool, resource, prompt, or tier classification change.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Frame the request as a problem, not a solution. Why does the current wrapper fall short?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Affected tier (if any)
+      options:
+        - structured
+        - ttd_mutating
+        - advanced
+        - n/a
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links to dk backend routes, MCP host docs, prior art.

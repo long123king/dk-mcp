@@ -1,0 +1,19 @@
+# Default code owners
+#
+# Everything defaults to the maintainer. Tier-system files have a
+# co-owner because they encode the public surface of every tool.
+
+* @long123king
+
+# Tier classification is the public surface contract.
+dk/mcp/tiers.py           @long123king
+dk/tests/test_tiers.py    @long123king
+
+# Tool registry and registration are the other half of the contract.
+dk/mcp/server.py          @long123king
+dk/mcp/routes.py          @long123king
+dk/mcp/dk_http_client.py  @long123king
+dk/mcp/models.py          @long123king
+
+# CI workflow.
+.github/workflows/        @long123king
